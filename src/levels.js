@@ -73,6 +73,8 @@ export const LEVELS = Object.freeze([
     name: 'Lantern Breeze',
     difficulty: 'Balanced',
     description: 'Warm amber dusk swaying across stone lanterns.',
+    objectiveText: 'Reach Goal 50 amid 4 faster branch knots and dusk lantern winds.',
+    instructions: 'Manage amber heat carefully · Trim knots with E/Shift · Match 4640 RPM diamond for +1 move.',
     palette: {
       skyTop: '#8aa0ad',
       skyBottom: '#e9c89f',
@@ -102,6 +104,8 @@ export const LEVELS = Object.freeze([
     name: 'Crimson Maple',
     difficulty: 'Focused',
     description: 'Autumn wind lifting maple leaves through the courtyard.',
+    objectiveText: 'Reach Goal 60 with 5 autumn branch knots and an 8-move budget.',
+    instructions: 'High flywheel momentum · Use shaft trim sparingly · Match 5400 RPM diamond for +1 move.',
     palette: {
       skyTop: '#6c6d7d',
       skyBottom: '#d9a48f',
@@ -131,6 +135,8 @@ export const LEVELS = Object.freeze([
     name: 'Golden Summit',
     difficulty: 'Master',
     description: 'High twilight terrace beneath crisp lantern glow.',
+    objectiveText: 'Reach Goal 70 across 6 twilight branch knots with only 7 moves.',
+    instructions: 'Precision green-zone pruning · Keep flywheel below redline · Match 6300 RPM diamond for +1 move.',
     palette: {
       skyTop: '#2e3c4c',
       skyBottom: '#c99768',
