@@ -6,6 +6,8 @@
 import { GAME_STATES } from './config.js';
 import { LEVELS, getLevelByIndex } from './levels.js';
 
+const STORAGE_KEY = 'g1521_bonsai_completed_levels';
+
 export class GameState {
   constructor() {
     this.mode = GAME_STATES.MENU;
@@ -13,7 +15,7 @@ export class GameState {
     this.elapsedTime = 0;
     this.score = 0;
     this.integrity = 100;
-    this.completedLevels = new Set();
+    this.completedLevels = this._loadProgress();
     this.lastOutcomeReason = '';
     this.needleRatio = getLevelByIndex(0).tachometer.idleNeedleRatio;
     this.inputActive = false;
@@ -82,8 +84,33 @@ export class GameState {
     this.emit();
   }
 
+  _loadProgress() {
+    try {
+      const raw = window.localStorage?.getItem(STORAGE_KEY);
+      if (!raw) return new Set();
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? new Set(parsed.filter((n) => Number.isInteger(n))) : new Set();
+    } catch {
+      return new Set();
+    }
+  }
+
+  _saveProgress() {
+    try {
+      window.localStorage?.setItem(STORAGE_KEY, JSON.stringify([...this.completedLevels]));
+    } catch {
+      // Ignore storage quota or private browsing errors
+    }
+  }
+
+  isLevelUnlocked(index) {
+    if (index <= 0) return true;
+    return this.completedLevels.has(index - 1);
+  }
+
   markLevelComplete(index = this.levelIndex) {
     this.completedLevels.add(index);
+    this._saveProgress();
     this.emit();
   }
 

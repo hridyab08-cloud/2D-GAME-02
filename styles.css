@@ -323,6 +323,13 @@ kbd {
   box-shadow: 0 0 0 2px rgba(185, 74, 62, 0.2);
 }
 
+.level-card.is-locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 .level-top {
   display: flex;
   align-items: center;

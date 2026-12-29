@@ -63,7 +63,9 @@ export class UIController {
         <div class="level-meta"><strong>${level.tachometer.maxRpm} RPM</strong> dial</div>
       `;
       btn.addEventListener('click', () => {
+        if (!this.state.isLevelUnlocked(index)) return;
         this.state.setLevel(index);
+        this.state.resetSession();
         this.state.setMode(GAME_STATES.PLAYING);
       });
       this.levelGrid.appendChild(btn);
@@ -240,12 +242,16 @@ export class UIController {
     this.hudBottom.classList.toggle('hidden', state.mode !== GAME_STATES.PLAYING);
 
     this.levelButtons.forEach((btn, idx) => {
+      const unlocked = state.isLevelUnlocked(idx);
+      const completed = state.completedLevels.has(idx);
       btn.classList.toggle('is-active', idx === state.levelIndex);
+      btn.classList.toggle('is-locked', !unlocked);
+      btn.disabled = !unlocked;
       const top = btn.querySelector('.level-top span');
       if (top) {
         const lvl = LEVELS[idx];
-        const done = state.completedLevels.has(idx) ? ' ✓' : '';
-        top.textContent = `Level ${lvl.id} · ${lvl.difficulty}${done}`;
+        const status = completed ? ' · ✓ Completed' : !unlocked ? ' · 🔒 Locked' : '';
+        top.textContent = `Level ${lvl.id} · ${lvl.difficulty}${status}`;
       }
     });
   }
