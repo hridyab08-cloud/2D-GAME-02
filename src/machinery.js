@@ -430,6 +430,23 @@ export class MachinerySystem {
     this.flywheel.reset(level.tachometer.idleNeedleRatio);
     this.moveBudget.configure(level.tachometer);
     this.branchKnots.configure(level.id);
+
+    // Progressive interconnected gear/flywheel network
+    this.gears = [
+      new GearNode({ id: 'left-aux', x: 420, y: 472, r: 34, teeth: 8, speed: 0.75 }),
+      new GearNode({ id: 'right-aux', x: 860, y: 472, r: 28, teeth: 7, speed: -0.95 }),
+    ];
+    if (level.id >= 3) {
+      this.gears.push(
+        new GearNode({ id: 'lower-idler', x: 640, y: 618, r: 24, teeth: 6, speed: 1.15 })
+      );
+    }
+    if (level.id >= 5) {
+      this.gears.push(
+        new GearNode({ id: 'upper-crown', x: 640, y: 162, r: 22, teeth: 6, speed: -1.3 })
+      );
+    }
+
     this.shaftTrim = 1.0;
     this.pruneYield = 0;
     this.targetYield = 20 + level.id * 10;
