@@ -161,18 +161,6 @@ body {
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   text-align: center;
-  transform: translateY(10px) scale(0.985);
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.overlay.overlay-active .washi-card {
-  transform: translateY(0) scale(1);
-}
-
-.btn:focus-visible,
-.level-card:focus-visible {
-  outline: 2px solid var(--cinnabar);
-  outline-offset: 2px;
 }
 
 .washi-wide {
