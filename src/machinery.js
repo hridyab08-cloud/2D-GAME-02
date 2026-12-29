@@ -441,6 +441,12 @@ export class MachinerySystem {
         new GearNode({ id: 'lower-idler', x: 640, y: 618, r: 24, teeth: 6, speed: 1.15 })
       );
     }
+    if (level.id >= 4) {
+      this.gears.push(
+        new GearNode({ id: 'west-idler', x: 432, y: 274, r: 22, teeth: 6, speed: -1.1 }),
+        new GearNode({ id: 'east-idler', x: 848, y: 274, r: 22, teeth: 6, speed: 1.1 })
+      );
+    }
     if (level.id >= 5) {
       this.gears.push(
         new GearNode({ id: 'upper-crown', x: 640, y: 162, r: 22, teeth: 6, speed: -1.3 })
