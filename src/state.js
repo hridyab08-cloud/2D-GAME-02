@@ -1,5 +1,6 @@
 /**
  * Centralized game state manager with simple pub/sub notifications.
+ * Supports core states: menu, playing, paused, won, lost (plus level_select).
  */
 
 import { GAME_STATES } from './config.js';
@@ -7,13 +8,23 @@ import { LEVELS, getLevelByIndex } from './levels.js';
 
 export class GameState {
   constructor() {
-    this.mode = GAME_STATES.TITLE;
+    this.mode = GAME_STATES.MENU;
     this.levelIndex = 0;
     this.elapsedTime = 0;
     this.score = 0;
-    this.streak = 0;
+    this.integrity = 100;
     this.needleRatio = getLevelByIndex(0).tachometer.idleNeedleRatio;
     this.inputActive = false;
+    this.showDebug = false;
+    this.telemetry = {
+      rpm: 0,
+      zone: 'idle',
+      heat: 0,
+      gearHits: 0,
+      particleCount: 0,
+      fps: 60,
+      frameMs: 16.7,
+    };
     this.listeners = new Set();
   }
 
@@ -44,11 +55,16 @@ export class GameState {
 
   setLevel(index) {
     const clamped = Math.max(0, Math.min(LEVELS.length - 1, index));
-    if (this.levelIndex === clamped) {
-      this.emit();
-      return;
-    }
     this.levelIndex = clamped;
+    this.needleRatio = this.currentLevel.tachometer.idleNeedleRatio;
+    this.integrity = 100;
+    this.emit();
+  }
+
+  resetSession() {
+    this.score = 0;
+    this.integrity = 100;
+    this.elapsedTime = 0;
     this.needleRatio = this.currentLevel.tachometer.idleNeedleRatio;
     this.emit();
   }
@@ -61,8 +77,12 @@ export class GameState {
     }
   }
 
+  toggleDebug() {
+    this.showDebug = !this.showDebug;
+    this.emit();
+  }
+
   setInputActive(active) {
-    if (this.inputActive === active) return;
     this.inputActive = active;
   }
 }

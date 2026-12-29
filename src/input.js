@@ -1,6 +1,6 @@
 /**
  * Unified input handler supporting keyboard, mouse/pointer, and touch.
- * Emits clean action callbacks without coupling to gameplay rules.
+ * Tracks pointer position in both screen and logical canvas coordinates.
  */
 
 export class InputController {
@@ -8,7 +8,8 @@ export class InputController {
     this.canvas = canvas;
     this.callbacks = callbacks;
     this.isThrottleHeld = false;
-    this.pointer = { x: 0, y: 0, isDown: false };
+    this.pointer = { x: 0, y: 0, logicalX: 0, logicalY: 0, isDown: false };
+    this.screenToLogical = null;
 
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onKeyUp = this._onKeyUp.bind(this);
@@ -16,6 +17,10 @@ export class InputController {
     this._onPointerMove = this._onPointerMove.bind(this);
     this._onPointerUp = this._onPointerUp.bind(this);
     this._onBlur = this._onBlur.bind(this);
+  }
+
+  setCoordinateMapper(mapper) {
+    this.screenToLogical = mapper;
   }
 
   attach() {
@@ -40,6 +45,19 @@ export class InputController {
     window.removeEventListener('pointercancel', this._onPointerUp);
   }
 
+  _updatePointerCoords(event) {
+    this.pointer.x = event.clientX;
+    this.pointer.y = event.clientY;
+    if (this.screenToLogical) {
+      const mapped = this.screenToLogical(event.clientX, event.clientY);
+      this.pointer.logicalX = mapped.x;
+      this.pointer.logicalY = mapped.y;
+    } else {
+      this.pointer.logicalX = event.clientX;
+      this.pointer.logicalY = event.clientY;
+    }
+  }
+
   _emitThrottle(active) {
     if (this.isThrottleHeld === active) return;
     this.isThrottleHeld = active;
@@ -61,8 +79,12 @@ export class InputController {
       this.callbacks.onTogglePause?.();
     } else if (key === 'Enter') {
       this.callbacks.onConfirm?.();
+    } else if (key === 'm' || key === 'M') {
+      this.callbacks.onOpenMenu?.();
     } else if (key === 'l' || key === 'L') {
       this.callbacks.onOpenLevels?.();
+    } else if (key === 'f' || key === 'F') {
+      this.callbacks.onToggleDebug?.();
     } else if (key >= '1' && key <= '5') {
       this.callbacks.onSelectLevel?.(Number(key) - 1);
     }
@@ -77,14 +99,12 @@ export class InputController {
 
   _onPointerDown(event) {
     this.pointer.isDown = true;
-    this.pointer.x = event.clientX;
-    this.pointer.y = event.clientY;
+    this._updatePointerCoords(event);
     this._emitThrottle(true);
   }
 
   _onPointerMove(event) {
-    this.pointer.x = event.clientX;
-    this.pointer.y = event.clientY;
+    this._updatePointerCoords(event);
   }
 
   _onPointerUp() {

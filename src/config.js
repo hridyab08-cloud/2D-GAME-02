@@ -3,17 +3,23 @@
  */
 
 export const GAME_STATES = Object.freeze({
-  TITLE: 'TITLE',
-  LEVEL_SELECT: 'LEVEL_SELECT',
-  PLAYING: 'PLAYING',
-  PAUSED: 'PAUSED',
-  LEVEL_COMPLETE: 'LEVEL_COMPLETE',
-  GAME_OVER: 'GAME_OVER',
+  MENU: 'menu',
+  LEVEL_SELECT: 'level_select',
+  PLAYING: 'playing',
+  PAUSED: 'paused',
+  WON: 'won',
+  LOST: 'lost',
+});
+
+export const VIEWPORT_CONFIG = Object.freeze({
+  logicalWidth: 1280,
+  logicalHeight: 720,
 });
 
 export const LOOP_CONFIG = Object.freeze({
   maxDeltaSeconds: 0.05,
   fixedTimeStep: 1 / 60,
+  maxSubSteps: 4,
 });
 
 export const DIAL_CONFIG = Object.freeze({
@@ -35,3 +41,4 @@ export const THEME = Object.freeze({
   moss: '#4d6b4a',
   ink: '#221d18',
 });
+

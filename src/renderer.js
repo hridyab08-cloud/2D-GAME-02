@@ -1,9 +1,9 @@
 /**
- * HTML5 Canvas 2D renderer featuring a polished Bonsai Terrace theme
- * and an ornamental analog tachometer dial preview (no gameplay logic).
+ * HTML5 Canvas 2D renderer with logical 1280x720 scaling, DPR awareness,
+ * Bonsai Terrace atmosphere, reusable machinery rendering, and optional debug overlay.
  */
 
-import { DIAL_CONFIG, THEME } from './config.js';
+import { DIAL_CONFIG, THEME, VIEWPORT_CONFIG } from './config.js';
 
 export class BonsaiRenderer {
   constructor(canvas) {
@@ -12,8 +12,9 @@ export class BonsaiRenderer {
     this.width = 1;
     this.height = 1;
     this.dpr = 1;
-    this.particles = [];
-    this.activeLevelId = null;
+    this.scale = 1;
+    this.offsetX = 0;
+    this.offsetY = 0;
   }
 
   resize() {
@@ -24,51 +25,52 @@ export class BonsaiRenderer {
 
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    const { logicalWidth, logicalHeight } = VIEWPORT_CONFIG;
+    this.scale = Math.min(this.width / logicalWidth, this.height / logicalHeight);
+    this.offsetX = (this.width - logicalWidth * this.scale) * 0.5;
+    this.offsetY = (this.height - logicalHeight * this.scale) * 0.5;
   }
 
-  _ensureParticles(level) {
-    if (this.activeLevelId === level.id && this.particles.length === level.petals) {
-      return;
-    }
-    this.activeLevelId = level.id;
-    this.particles = Array.from({ length: level.petals }, (_, i) => ({
-      x: ((i * 97) % 100) / 100,
-      y: ((i * 53) % 100) / 100,
-      size: 3.2 + (i % 4) * 1.4,
-      speedX: 0.014 + (i % 5) * 0.004,
-      speedY: 0.016 + (i % 3) * 0.006,
-      phase: i * 1.15,
-      tilt: (i % 6) * 0.5,
-    }));
+  screenToLogical(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    return {
+      x: (sx - this.offsetX) / this.scale,
+      y: (sy - this.offsetY) / this.scale,
+    };
   }
 
-  updateParticles(dt) {
-    for (const p of this.particles) {
-      p.x += p.speedX * dt;
-      p.y += p.speedY * dt;
-      p.phase += dt * 1.2;
-      if (p.x > 1.08) p.x = -0.06;
-      if (p.y > 1.08) p.y = -0.06;
-    }
-  }
-
-  render(state) {
+  render(state, machinery) {
     const level = state.currentLevel;
     const { ctx, width, height } = this;
+    const { logicalWidth, logicalHeight } = VIEWPORT_CONFIG;
     const t = state.elapsedTime;
 
-    this._ensureParticles(level);
-
+    // Full-bleed sky & terrace backdrop in physical CSS pixels
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-
     this._drawSky(ctx, width, height, level.palette);
     this._drawMountains(ctx, width, height, level.palette);
-    this._drawTerrace(ctx, width, height, level.palette, t);
-    this._drawBonsai(ctx, width, height, level.palette, t);
-    this._drawLantern(ctx, width, height, level.palette, t);
-    this._drawTachometer(ctx, width, height, level, state.needleRatio, state.inputActive);
-    this._drawPetals(ctx, width, height, level.palette, t);
+    this._drawTerrace(ctx, width, height);
+
+    // Logical scaled stage for consistent machinery & collision coordinates
+    ctx.save();
+    ctx.translate(this.offsetX, this.offsetY);
+    ctx.scale(this.scale, this.scale);
+
+    this._drawBonsai(ctx, logicalWidth, logicalHeight, level.palette, t);
+    this._drawLantern(ctx, logicalWidth, logicalHeight, level.palette, t);
+    this._drawGears(ctx, machinery.gears, level.palette);
+    this._drawTachometer(ctx, logicalWidth, logicalHeight, level, machinery.tachometer, state.inputActive);
+    this._drawPetals(ctx, logicalWidth, logicalHeight, level.palette, machinery.particles, t);
+
+    if (state.showDebug) {
+      this._drawDebugOverlay(ctx, machinery, state.telemetry);
+    }
+
+    ctx.restore();
   }
 
   _drawSky(ctx, w, h, palette) {
@@ -78,7 +80,6 @@ export class BonsaiRenderer {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle sunlit halo
     const sunX = w * 0.72;
     const sunY = h * 0.24;
     const sunR = Math.min(w, h) * 0.22;
@@ -92,7 +93,6 @@ export class BonsaiRenderer {
   }
 
   _drawMountains(ctx, w, h, palette) {
-    // Far ridge
     ctx.fillStyle = palette.mountainFar;
     ctx.beginPath();
     ctx.moveTo(0, h * 0.68);
@@ -104,7 +104,6 @@ export class BonsaiRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Near ridge
     ctx.fillStyle = palette.mountainNear;
     ctx.beginPath();
     ctx.moveTo(0, h * 0.72);
@@ -119,20 +118,17 @@ export class BonsaiRenderer {
   _drawTerrace(ctx, w, h) {
     const deckY = h * 0.72;
 
-    // Cedar railing beam
     ctx.fillStyle = THEME.cedarDark;
     ctx.fillRect(0, deckY - 46, w, 10);
     ctx.fillStyle = THEME.cedarMid;
     ctx.fillRect(0, deckY - 12, w, 8);
 
-    // Railing posts
     const postSpacing = Math.max(90, w / 9);
     for (let x = postSpacing * 0.5; x < w; x += postSpacing) {
       ctx.fillStyle = THEME.cedarDark;
       ctx.fillRect(x - 4, deckY - 46, 8, 46);
     }
 
-    // Wooden terrace floor
     const wood = ctx.createLinearGradient(0, deckY, 0, h);
     wood.addColorStop(0, THEME.cedarLight);
     wood.addColorStop(0.55, THEME.cedarMid);
@@ -140,7 +136,6 @@ export class BonsaiRenderer {
     ctx.fillStyle = wood;
     ctx.fillRect(0, deckY, w, h - deckY);
 
-    // Plank lines
     ctx.strokeStyle = 'rgba(30, 18, 10, 0.28)';
     ctx.lineWidth = 1.5;
     for (let i = 1; i <= 4; i++) {
@@ -153,16 +148,13 @@ export class BonsaiRenderer {
   }
 
   _drawBonsai(ctx, w, h, palette, t) {
-    const baseX = w * 0.19;
-    const baseY = h * 0.74;
-    const scale = Math.min(w, h) / 680;
-    const sway = Math.sin(t * 0.9) * 3 * scale;
+    const baseX = w * 0.17;
+    const baseY = h * 0.75;
+    const sway = Math.sin(t * 0.9) * 3;
 
     ctx.save();
     ctx.translate(baseX, baseY);
-    ctx.scale(scale, scale);
 
-    // Low ceramic pot
     ctx.fillStyle = '#3a3430';
     ctx.beginPath();
     ctx.moveTo(-64, 0);
@@ -175,13 +167,11 @@ export class BonsaiRenderer {
     ctx.fillStyle = '#4e4640';
     ctx.fillRect(-68, -6, 136, 9);
 
-    // Moss mound
     ctx.fillStyle = palette.foliageDark;
     ctx.beginPath();
     ctx.ellipse(0, -4, 52, 12, 0, Math.PI, Math.PI * 2);
     ctx.fill();
 
-    // Sculpted trunk
     ctx.strokeStyle = '#3c2a1e';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -202,7 +192,6 @@ export class BonsaiRenderer {
     ctx.quadraticCurveTo(56, -128, 76 + sway * 0.6, -142);
     ctx.stroke();
 
-    // Layered foliage pads
     const drawPad = (x, y, rx, ry) => {
       ctx.fillStyle = palette.foliageDark;
       ctx.beginPath();
@@ -223,15 +212,12 @@ export class BonsaiRenderer {
   }
 
   _drawLantern(ctx, w, h, palette, t) {
-    const x = w * 0.83;
-    const baseY = h * 0.74;
-    const scale = Math.min(w, h) / 720;
+    const x = w * 0.85;
+    const baseY = h * 0.75;
 
     ctx.save();
     ctx.translate(x, baseY);
-    ctx.scale(scale, scale);
 
-    // Glow halo
     const pulse = 0.9 + Math.sin(t * 2.1) * 0.1;
     const glow = ctx.createRadialGradient(0, -102, 6, 0, -102, 86 * pulse);
     glow.addColorStop(0, palette.lanternGlow);
@@ -241,19 +227,16 @@ export class BonsaiRenderer {
     ctx.arc(0, -102, 86 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Stone pedestal
     ctx.fillStyle = THEME.stoneDark;
     ctx.fillRect(-26, -8, 52, 20);
     ctx.fillStyle = THEME.stone;
     ctx.fillRect(-10, -82, 20, 74);
 
-    // Light box
     ctx.fillStyle = '#3b3833';
     ctx.fillRect(-20, -118, 40, 36);
     ctx.fillStyle = 'rgba(255, 232, 175, 0.92)';
     ctx.fillRect(-11, -110, 22, 20);
 
-    // Curved roof
     ctx.fillStyle = THEME.stoneDark;
     ctx.beginPath();
     ctx.moveTo(-36, -118);
@@ -264,24 +247,53 @@ export class BonsaiRenderer {
     ctx.restore();
   }
 
-  _drawTachometer(ctx, w, h, level, needleRatio, inputActive) {
+  _drawGears(ctx, gears, palette) {
+    for (const gear of gears) {
+      ctx.save();
+      ctx.translate(gear.x, gear.y);
+      ctx.rotate(gear.angle);
+
+      const outerR = gear.r + 6;
+      ctx.fillStyle = gear.hovered ? palette.accent : '#5a4635';
+      for (let i = 0; i < gear.teeth; i++) {
+        const a = (Math.PI * 2 * i) / gear.teeth;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.fillRect(-5, -outerR, 10, 10);
+        ctx.restore();
+      }
+
+      ctx.beginPath();
+      ctx.arc(0, 0, gear.r, 0, Math.PI * 2);
+      ctx.fillStyle = gear.hovered ? '#d9a45c' : '#7b5e44';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, gear.r * 0.42, 0, Math.PI * 2);
+      ctx.fillStyle = THEME.cedarDark;
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  _drawTachometer(ctx, w, h, level, tachoUnit, inputActive) {
     const cx = w * 0.5;
     const cy = h * 0.54;
-    const radius = Math.min(w, h) * 0.25;
+    const radius = 178;
     const { startAngle, endAngle, majorTicks, minorTicksPerMajor } = DIAL_CONFIG;
     const span = endAngle - startAngle;
     const tacho = level.tachometer;
+    const needleRatio = tachoUnit.ratio;
 
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Drop shadow
     ctx.fillStyle = 'rgba(24, 16, 10, 0.24)';
     ctx.beginPath();
     ctx.arc(0, 10, radius + 14, 0, Math.PI * 2);
     ctx.fill();
 
-    // Outer cedar/brass bezel
     const bezel = ctx.createLinearGradient(-radius, -radius, radius, radius);
     bezel.addColorStop(0, '#6e523a');
     bezel.addColorStop(0.5, '#3b2a1d');
@@ -291,7 +303,6 @@ export class BonsaiRenderer {
     ctx.arc(0, 0, radius + 12, 0, Math.PI * 2);
     ctx.fill();
 
-    // Washi dial face
     const face = ctx.createRadialGradient(0, -radius * 0.25, radius * 0.1, 0, 0, radius);
     face.addColorStop(0, '#faf5ea');
     face.addColorStop(1, '#e6dcc8');
@@ -300,10 +311,9 @@ export class BonsaiRenderer {
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Zone arcs
     const drawZone = (from, to, color) => {
       ctx.strokeStyle = color;
-      ctx.lineWidth = Math.max(8, radius * 0.085);
+      ctx.lineWidth = 15;
       ctx.lineCap = 'butt';
       ctx.beginPath();
       ctx.arc(0, 0, radius * 0.78, startAngle + span * from, startAngle + span * to);
@@ -314,7 +324,6 @@ export class BonsaiRenderer {
     drawZone(tacho.amberZone[0], tacho.amberZone[1], 'rgba(201, 138, 59, 0.85)');
     drawZone(tacho.redZone[0], tacho.redZone[1], 'rgba(185, 74, 62, 0.9)');
 
-    // Ticks
     const totalMinor = (majorTicks - 1) * minorTicksPerMajor;
     for (let i = 0; i <= totalMinor; i++) {
       const ratio = i / totalMinor;
@@ -331,17 +340,15 @@ export class BonsaiRenderer {
       ctx.stroke();
     }
 
-    // Dial label
     ctx.fillStyle = THEME.ink;
     ctx.textAlign = 'center';
-    ctx.font = `600 ${Math.max(11, Math.round(radius * 0.095))}px Georgia, serif`;
+    ctx.font = '600 17px Georgia, serif';
     ctx.fillText(level.name, 0, radius * 0.42);
 
-    ctx.fillStyle = 'rgba(34, 29, 24, 0.6)';
-    ctx.font = `600 ${Math.max(9, Math.round(radius * 0.07))}px system-ui, sans-serif`;
-    ctx.fillText(`${Math.round(needleRatio * tacho.maxRpm)} RPM`, 0, radius * 0.56);
+    ctx.fillStyle = tachoUnit.zone === 'red' ? THEME.cinnabar : 'rgba(34, 29, 24, 0.65)';
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(`${tachoUnit.rpm} RPM`, 0, radius * 0.56);
 
-    // Subtle input indicator ring
     if (inputActive) {
       ctx.strokeStyle = level.palette.accent;
       ctx.lineWidth = 3;
@@ -350,13 +357,12 @@ export class BonsaiRenderer {
       ctx.stroke();
     }
 
-    // Needle
     const clampedRatio = Math.max(0, Math.min(1, needleRatio));
     const needleAngle = startAngle + span * clampedRatio;
     ctx.save();
     ctx.rotate(needleAngle);
     ctx.strokeStyle = THEME.cinnabar;
-    ctx.lineWidth = Math.max(3, radius * 0.032);
+    ctx.lineWidth = 5.5;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(-radius * 0.14, 0);
@@ -364,7 +370,6 @@ export class BonsaiRenderer {
     ctx.stroke();
     ctx.restore();
 
-    // Center cap
     ctx.fillStyle = THEME.cedarDark;
     ctx.beginPath();
     ctx.arc(0, 0, radius * 0.09, 0, Math.PI * 2);
@@ -377,9 +382,11 @@ export class BonsaiRenderer {
     ctx.restore();
   }
 
-  _drawPetals(ctx, w, h, palette, t) {
+  _drawPetals(ctx, w, h, palette, pool, t) {
     ctx.fillStyle = palette.petal;
-    for (const p of this.particles) {
+    for (let i = 0; i < pool.activeCount; i++) {
+      const p = pool.items[i];
+      if (!p.active) continue;
       const x = p.x * w + Math.sin(t + p.phase) * 14;
       const y = p.y * h;
       ctx.save();
@@ -390,5 +397,28 @@ export class BonsaiRenderer {
       ctx.fill();
       ctx.restore();
     }
+  }
+
+  _drawDebugOverlay(ctx, machinery, telemetry) {
+    ctx.save();
+    // Draw gear colliders
+    for (const gear of machinery.gears) {
+      ctx.strokeStyle = gear.hovered ? '#2ecc71' : 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(gear.x, gear.y, gear.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Telemetry box
+    ctx.fillStyle = 'rgba(20, 16, 12, 0.78)';
+    ctx.fillRect(16, 78, 224, 92);
+    ctx.fillStyle = '#f5efe3';
+    ctx.font = '600 12px ui-monospace, monospace';
+    ctx.fillText(`FPS: ${telemetry.fps} (${telemetry.frameMs.toFixed(1)} ms)`, 28, 100);
+    ctx.fillText(`RPM: ${telemetry.rpm} [${telemetry.zone}]`, 28, 120);
+    ctx.fillText(`Particles: ${telemetry.particleCount}`, 28, 140);
+    ctx.fillText(`Gear Collisions: ${telemetry.gearHits}`, 28, 160);
+    ctx.restore();
   }
 }
