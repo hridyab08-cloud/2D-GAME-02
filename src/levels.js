@@ -42,6 +42,8 @@ export const LEVELS = Object.freeze([
     name: 'Moss Courtyard',
     difficulty: 'Steady',
     description: 'Mid-morning canopy with dappled garden light.',
+    objectiveText: 'Reach Goal 40 while managing 3 active branch knots and tighter moves.',
+    instructions: 'Balance interconnected gears · Trim knots with E/Shift · Match 3920 RPM diamond for +1 move.',
     palette: {
       skyTop: '#c4d9c9',
       skyBottom: '#ebe7d5',

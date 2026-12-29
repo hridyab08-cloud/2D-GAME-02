@@ -426,6 +426,7 @@ export class MachinerySystem {
     this.tachometer.redlineTime = 0;
     this.tachometer.overheated = false;
     this.tachometer.warningLevel = 'nominal';
+    this.flywheel.inertia = 1.45 + level.id * 0.14;
     this.flywheel.reset(level.tachometer.idleNeedleRatio);
     this.moveBudget.configure(level.tachometer);
     this.branchKnots.configure(level.id);
