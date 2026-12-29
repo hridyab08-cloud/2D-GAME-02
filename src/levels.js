@@ -1,0 +1,148 @@
+/**
+ * Five progressive Bonsai Terrace level definitions.
+ * Contains visual palette, ambient atmosphere, and tachometer configuration
+ * ready for future gameplay implementation.
+ */
+
+export const LEVELS = Object.freeze([
+  {
+    id: 1,
+    code: 'L1',
+    name: 'Morning Mist',
+    difficulty: 'Calm',
+    description: 'Soft dawn air over the lower cedar terrace.',
+    palette: {
+      skyTop: '#d4e2df',
+      skyBottom: '#f2eadc',
+      mountainFar: '#a8b7b0',
+      mountainNear: '#7d9286',
+      foliageDark: '#3f5f3f',
+      foliageLight: '#709468',
+      petal: '#f3d2d8',
+      accent: '#4d6b4a',
+      lanternGlow: 'rgba(255, 224, 150, 0.35)',
+    },
+    tachometer: {
+      maxRpm: 6000,
+      greenZone: [0.42, 0.68],
+      amberZone: [0.68, 0.84],
+      redZone: [0.84, 1.0],
+      idleNeedleRatio: 0.24,
+      needleDamping: 4.5,
+    },
+    petals: 14,
+  },
+  {
+    id: 2,
+    code: 'L2',
+    name: 'Moss Courtyard',
+    difficulty: 'Steady',
+    description: 'Mid-morning canopy with dappled garden light.',
+    palette: {
+      skyTop: '#c4d9c9',
+      skyBottom: '#ebe7d5',
+      mountainFar: '#8ca393',
+      mountainNear: '#627d69',
+      foliageDark: '#2f5236',
+      foliageLight: '#5f8a57',
+      petal: '#e8e2c5',
+      accent: '#5c7c4e',
+      lanternGlow: 'rgba(255, 214, 130, 0.42)',
+    },
+    tachometer: {
+      maxRpm: 7000,
+      greenZone: [0.46, 0.66],
+      amberZone: [0.66, 0.82],
+      redZone: [0.82, 1.0],
+      idleNeedleRatio: 0.31,
+      needleDamping: 5.2,
+    },
+    petals: 18,
+  },
+  {
+    id: 3,
+    code: 'L3',
+    name: 'Lantern Breeze',
+    difficulty: 'Balanced',
+    description: 'Warm amber dusk swaying across stone lanterns.',
+    palette: {
+      skyTop: '#8aa0ad',
+      skyBottom: '#e9c89f',
+      mountainFar: '#707e87',
+      mountainNear: '#4f5d5b',
+      foliageDark: '#394f3a',
+      foliageLight: '#6c8559',
+      petal: '#f6d5b8',
+      accent: '#c98a3b',
+      lanternGlow: 'rgba(255, 198, 102, 0.62)',
+    },
+    tachometer: {
+      maxRpm: 8000,
+      greenZone: [0.5, 0.66],
+      amberZone: [0.66, 0.8],
+      redZone: [0.8, 1.0],
+      idleNeedleRatio: 0.38,
+      needleDamping: 6.0,
+    },
+    petals: 22,
+  },
+  {
+    id: 4,
+    code: 'L4',
+    name: 'Crimson Maple',
+    difficulty: 'Focused',
+    description: 'Autumn wind lifting maple leaves through the courtyard.',
+    palette: {
+      skyTop: '#6c6d7d',
+      skyBottom: '#d9a48f',
+      mountainFar: '#665b63',
+      mountainNear: '#4a3d42',
+      foliageDark: '#7a2f2a',
+      foliageLight: '#b94a3e',
+      petal: '#d9664d',
+      accent: '#b94a3e',
+      lanternGlow: 'rgba(255, 184, 96, 0.72)',
+    },
+    tachometer: {
+      maxRpm: 9000,
+      greenZone: [0.54, 0.67],
+      amberZone: [0.67, 0.79],
+      redZone: [0.79, 1.0],
+      idleNeedleRatio: 0.45,
+      needleDamping: 6.8,
+    },
+    petals: 26,
+  },
+  {
+    id: 5,
+    code: 'L5',
+    name: 'Golden Summit',
+    difficulty: 'Master',
+    description: 'High twilight terrace beneath crisp lantern glow.',
+    palette: {
+      skyTop: '#2e3c4c',
+      skyBottom: '#c99768',
+      mountainFar: '#394654',
+      mountainNear: '#273139',
+      foliageDark: '#2c4237',
+      foliageLight: '#5a785c',
+      petal: '#f2d49b',
+      accent: '#d19b48',
+      lanternGlow: 'rgba(255, 212, 128, 0.85)',
+    },
+    tachometer: {
+      maxRpm: 10000,
+      greenZone: [0.58, 0.68],
+      amberZone: [0.68, 0.78],
+      redZone: [0.78, 1.0],
+      idleNeedleRatio: 0.52,
+      needleDamping: 7.5,
+    },
+    petals: 30,
+  },
+]);
+
+export function getLevelByIndex(index) {
+  const safeIndex = ((index % LEVELS.length) + LEVELS.length) % LEVELS.length;
+  return LEVELS[safeIndex];
+}
