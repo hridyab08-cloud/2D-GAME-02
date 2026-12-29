@@ -1,7 +1,7 @@
 /**
  * Core game engine and fixed-timestep animation loop.
- * Coordinates state, input, logical scaling, collision detection,
- * reusable machinery systems, HUD telemetry, and performance sampling.
+ * Coordinates canopy-pruning tachometer controls, shaft-speed trim,
+ * coupled flywheel physics, redline warnings, and real-time HUD telemetry.
  */
 
 import { GAME_STATES, LOOP_CONFIG } from './config.js';
@@ -17,11 +17,26 @@ export class BonsaiTachometerApp {
     this.state = new GameState();
     this.renderer = new BonsaiRenderer(canvas);
     this.machinery = new MachinerySystem(this.state.currentLevel);
-    this.ui = new UIController(this.state);
+    this.ui = new UIController(this.state, {
+      onShaftAdjust: (delta) => {
+        this.machinery.adjustShaftTrim(delta);
+        this._pushTelemetry();
+      },
+      onPruneChange: (active) => {
+        this.state.setPruneActive(active);
+        this._pushTelemetry();
+      },
+    });
 
     this.input = new InputController(canvas, {
       onThrottleChange: (active) => {
         this.state.setInputActive(active);
+      },
+      onPruneChange: (active) => {
+        this.state.setPruneActive(active);
+      },
+      onShaftAdjust: (delta) => {
+        this.machinery.adjustShaftTrim(delta);
       },
       onTogglePause: () => {
         this.state.togglePause();
@@ -54,8 +69,6 @@ export class BonsaiTachometerApp {
     this.rafId = null;
     this.lastTimestamp = 0;
     this.accumulator = 0;
-
-    // Performance sampling
     this.frameCount = 0;
     this.fpsTimer = 0;
     this.hudSyncTimer = 0;
@@ -66,13 +79,16 @@ export class BonsaiTachometerApp {
 
   start() {
     this.state.subscribe((nextState) => {
-      this.machinery.applyLevel(nextState.currentLevel);
+      if (nextState.mode === GAME_STATES.MENU || nextState.elapsedTime === 0) {
+        this.machinery.applyLevel(nextState.currentLevel);
+      }
       this.ui.sync(nextState);
     });
     this.input.attach();
     window.addEventListener('resize', this._onResize);
 
     this._onResize();
+    this._pushTelemetry();
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this._tick);
   }
@@ -97,6 +113,7 @@ export class BonsaiTachometerApp {
     this.state.elapsedTime += dt;
     this.machinery.update(dt, {
       throttleActive: this.state.mode === GAME_STATES.PLAYING && this.state.inputActive,
+      pruneActive: this.state.mode === GAME_STATES.PLAYING && this.state.pruneActive,
       time: this.state.elapsedTime,
       pointerLogical: {
         x: this.input.pointer.logicalX,
@@ -104,6 +121,19 @@ export class BonsaiTachometerApp {
       },
     });
     this.state.needleRatio = this.machinery.tachometer.ratio;
+
+    // Sustained redline trips safety limit -> lost state
+    if (this.state.mode === GAME_STATES.PLAYING && this.machinery.tachometer.overheated) {
+      this.state.setPruneActive(false);
+      this.state.setInputActive(false);
+      this.state.setMode(GAME_STATES.LOST);
+    }
+  }
+
+  _pushTelemetry() {
+    const mech = this.machinery.getTelemetry();
+    Object.assign(this.state.telemetry, mech);
+    this.ui.updateTelemetry(this.state.telemetry);
   }
 
   _samplePerformance(rawDelta) {
@@ -112,22 +142,14 @@ export class BonsaiTachometerApp {
     this.hudSyncTimer += rawDelta;
 
     if (this.fpsTimer >= 0.5) {
-      const fps = Math.round(this.frameCount / this.fpsTimer);
-      const frameMs = (this.fpsTimer / this.frameCount) * 1000;
-      this.state.telemetry.fps = fps;
-      this.state.telemetry.frameMs = frameMs;
+      this.state.telemetry.fps = Math.round(this.frameCount / this.fpsTimer);
+      this.state.telemetry.frameMs = (this.fpsTimer / this.frameCount) * 1000;
       this.frameCount = 0;
       this.fpsTimer = 0;
     }
 
-    if (this.hudSyncTimer >= 0.1) {
-      const mech = this.machinery.getTelemetry();
-      this.state.telemetry.rpm = mech.rpm;
-      this.state.telemetry.zone = mech.zone;
-      this.state.telemetry.heat = mech.heat;
-      this.state.telemetry.gearHits = mech.gearHits;
-      this.state.telemetry.particleCount = mech.particleCount;
-      this.ui.updateTelemetry(this.state.telemetry);
+    if (this.hudSyncTimer >= 0.08) {
+      this._pushTelemetry();
       this.hudSyncTimer = 0;
     }
   }

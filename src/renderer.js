@@ -60,8 +60,9 @@ export class BonsaiRenderer {
     ctx.translate(this.offsetX, this.offsetY);
     ctx.scale(this.scale, this.scale);
 
-    this._drawBonsai(ctx, logicalWidth, logicalHeight, level.palette, t);
+    this._drawBonsai(ctx, logicalWidth, logicalHeight, level.palette, t, state.pruneActive);
     this._drawLantern(ctx, logicalWidth, logicalHeight, level.palette, t);
+    this._drawFlywheel(ctx, logicalWidth * 0.5, logicalHeight * 0.54, machinery.flywheel, machinery.tachometer.warningLevel);
     this._drawGears(ctx, machinery.gears, level.palette);
     this._drawTachometer(ctx, logicalWidth, logicalHeight, level, machinery.tachometer, state.inputActive);
     this._drawPetals(ctx, logicalWidth, logicalHeight, level.palette, machinery.particles, t);
@@ -147,10 +148,10 @@ export class BonsaiRenderer {
     }
   }
 
-  _drawBonsai(ctx, w, h, palette, t) {
+  _drawBonsai(ctx, w, h, palette, t, pruneActive = false) {
     const baseX = w * 0.17;
     const baseY = h * 0.75;
-    const sway = Math.sin(t * 0.9) * 3;
+    const sway = Math.sin(t * (pruneActive ? 4.5 : 0.9)) * (pruneActive ? 5.5 : 3);
 
     ctx.save();
     ctx.translate(baseX, baseY);
@@ -243,6 +244,43 @@ export class BonsaiRenderer {
     ctx.quadraticCurveTo(0, -148, 36, -118);
     ctx.closePath();
     ctx.fill();
+
+    ctx.restore();
+  }
+
+  _drawFlywheel(ctx, cx, cy, flywheel, warningLevel) {
+    const r = 212;
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer warning halo on caution / redline
+    if (warningLevel !== 'nominal') {
+      ctx.strokeStyle =
+        warningLevel === 'redline'
+          ? 'rgba(185, 74, 62, 0.55)'
+          : 'rgba(201, 138, 59, 0.45)';
+      ctx.lineWidth = warningLevel === 'redline' ? 12 : 7;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Rotating coupled flywheel spokes
+    ctx.rotate(flywheel.angle);
+    ctx.strokeStyle = 'rgba(74, 53, 39, 0.55)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.lineWidth = 8;
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      ctx.stroke();
+    }
 
     ctx.restore();
   }

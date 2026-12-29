@@ -1,6 +1,6 @@
 /**
  * Unified input handler supporting keyboard, mouse/pointer, and touch.
- * Tracks pointer position in both screen and logical canvas coordinates.
+ * Includes throttle, canopy-pruning blade load, and shaft-speed adjustment controls.
  */
 
 export class InputController {
@@ -8,6 +8,7 @@ export class InputController {
     this.canvas = canvas;
     this.callbacks = callbacks;
     this.isThrottleHeld = false;
+    this.isPruneHeld = false;
     this.pointer = { x: 0, y: 0, logicalX: 0, logicalY: 0, isDown: false };
     this.screenToLogical = null;
 
@@ -64,12 +65,33 @@ export class InputController {
     this.callbacks.onThrottleChange?.(active);
   }
 
+  _emitPrune(active) {
+    if (this.isPruneHeld === active) return;
+    this.isPruneHeld = active;
+    this.callbacks.onPruneChange?.(active);
+  }
+
   _onKeyDown(event) {
     const key = event.key;
 
     if (key === ' ' || key === 'ArrowUp' || key === 'w' || key === 'W') {
       event.preventDefault();
       this._emitThrottle(true);
+      return;
+    }
+
+    if (key === 'e' || key === 'E' || key === 'Shift') {
+      this._emitPrune(true);
+      return;
+    }
+
+    if (key === 'ArrowLeft' || key === 'a' || key === 'A') {
+      this.callbacks.onShaftAdjust?.(-0.05);
+      return;
+    }
+
+    if (key === 'ArrowRight' || key === 'd' || key === 'D') {
+      this.callbacks.onShaftAdjust?.(0.05);
       return;
     }
 
@@ -94,6 +116,8 @@ export class InputController {
     const key = event.key;
     if (key === ' ' || key === 'ArrowUp' || key === 'w' || key === 'W') {
       this._emitThrottle(false);
+    } else if (key === 'e' || key === 'E' || key === 'Shift') {
+      this._emitPrune(false);
     }
   }
 
@@ -115,5 +139,6 @@ export class InputController {
   _onBlur() {
     this.pointer.isDown = false;
     this._emitThrottle(false);
+    this._emitPrune(false);
   }
 }

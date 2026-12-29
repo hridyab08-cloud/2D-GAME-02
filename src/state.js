@@ -15,11 +15,20 @@ export class GameState {
     this.integrity = 100;
     this.needleRatio = getLevelByIndex(0).tachometer.idleNeedleRatio;
     this.inputActive = false;
+    this.pruneActive = false;
     this.showDebug = false;
     this.telemetry = {
       rpm: 0,
+      flywheelRpm: 0,
+      shaftTrimPct: 100,
+      flywheelEnergyPct: 0,
+      slipPct: 0,
+      heatPct: 0,
       zone: 'idle',
-      heat: 0,
+      warningLevel: 'nominal',
+      pruneActive: false,
+      pruneYield: 0,
+      overheated: false,
       gearHits: 0,
       particleCount: 0,
       fps: 60,
@@ -65,6 +74,8 @@ export class GameState {
     this.score = 0;
     this.integrity = 100;
     this.elapsedTime = 0;
+    this.pruneActive = false;
+    this.inputActive = false;
     this.needleRatio = this.currentLevel.tachometer.idleNeedleRatio;
     this.emit();
   }
@@ -84,5 +95,9 @@ export class GameState {
 
   setInputActive(active) {
     this.inputActive = active;
+  }
+
+  setPruneActive(active) {
+    this.pruneActive = active;
   }
 }

@@ -1,12 +1,53 @@
 /**
  * Reusable machinery systems for G1521 - Bonsai Tachometer:
- * - TachometerUnit: RPM/needle physics and zone classification
+ * - TachometerUnit: Main shaft RPM/needle physics, redline limits, and warnings
+ * - FlywheelUnit: Coupled flywheel inertia, angular momentum, and slip calculation
  * - GearNode: Rotating mechanical node with circle collider
  * - ParticlePool: Fixed-size object pool for low-GC ambient particles
- * - MachinerySystem: Coordinates updates, collisions, and HUD telemetry
+ * - MachinerySystem: Coordinates shaft-speed trim, canopy pruning load, flywheel
+ *   coupling, redline heat limits, and real-time telemetry
  */
 
 import { classifyNeedleZone, pointInCircle } from './collision.js';
+
+export class FlywheelUnit {
+  constructor({ inertia = 1.6, coupling = 0.88, drag = 0.14 } = {}) {
+    this.inertia = inertia;
+    this.coupling = coupling;
+    this.drag = drag;
+    this.ratio = 0; // normalized angular speed [0..1]
+    this.angle = 0;
+    this.slip = 0;
+    this.energy = 0;
+  }
+
+  reset(initialRatio = 0) {
+    this.ratio = initialRatio;
+    this.slip = 0;
+    this.energy = initialRatio * initialRatio;
+  }
+
+  update(dt, shaftRatio, maxRpm) {
+    // Coupled torque proportional to speed difference between main shaft and flywheel
+    const target = shaftRatio * this.coupling;
+    const diff = target - this.ratio;
+    const accel = (diff * 2.2) / this.inertia - this.ratio * this.drag * 0.25;
+
+    this.ratio = Math.max(0, Math.min(1.05, this.ratio + accel * dt));
+    this.slip = Math.abs(shaftRatio - this.ratio);
+    this.energy = Math.min(1, this.ratio * this.ratio);
+
+    const visualRadPerSec = 1.2 + this.ratio * (maxRpm / 1000) * 1.45;
+    this.angle = (this.angle + visualRadPerSec * dt) % (Math.PI * 2);
+  }
+
+  /**
+   * Momentum assist returned to the main shaft when flywheel spins faster than the shaft.
+   */
+  getAssistTorque(shaftRatio) {
+    return (this.ratio - shaftRatio) * 0.68;
+  }
+}
 
 export class TachometerUnit {
   constructor(spec) {
@@ -15,6 +56,9 @@ export class TachometerUnit {
     this.velocity = 0;
     this.zone = 'idle';
     this.heat = 0;
+    this.warningLevel = 'nominal';
+    this.redlineTime = 0;
+    this.overheated = false;
   }
 
   configure(spec) {
@@ -28,19 +72,46 @@ export class TachometerUnit {
     return Math.round(this.ratio * this.maxRpm);
   }
 
-  update(dt, throttleActive, time) {
-    const idleTarget = this.idleRatio + Math.sin(time * 1.1) * 0.02;
-    const target = throttleActive ? 0.94 : idleTarget;
-    const stiffness = throttleActive ? 2.4 : this.damping * 0.45;
-    this.velocity += (target - this.ratio) * stiffness * dt;
-    this.velocity *= Math.max(0, 1 - this.damping * 0.65 * dt);
-    this.ratio = Math.max(0, Math.min(1, this.ratio + this.velocity * dt));
+  update(dt, { throttleActive, pruneActive, shaftTrim, flywheelAssist, time }) {
+    const idleTarget = (this.idleRatio + Math.sin(time * 1.1) * 0.015) * shaftTrim;
+    const throttleTarget = throttleActive ? Math.min(1.0, 0.96 * shaftTrim) : idleTarget;
+    const pruningLoad = pruneActive ? (this.ratio < 0.35 ? 0.38 : 0.22) : 0;
 
-    this.zone = classifyNeedleZone(this.ratio, this.spec);
+    const stiffness = throttleActive ? 2.65 : this.damping * 0.42;
+    const netAccel =
+      (throttleTarget - this.ratio) * stiffness +
+      flywheelAssist -
+      pruningLoad * (1.15 - Math.min(0.85, flywheelAssist * 0.8));
+
+    this.velocity += netAccel * dt;
+    this.velocity *= Math.max(0, 1 - this.damping * 0.58 * dt);
+    this.ratio = Math.max(0, Math.min(1.02, this.ratio + this.velocity * dt));
+
+    this.zone = classifyNeedleZone(Math.min(1, this.ratio), this.spec);
+
+    // Redline limits and warning escalation
     if (this.zone === 'red') {
-      this.heat = Math.min(1, this.heat + dt * 0.45);
+      const loadFactor = pruneActive ? 1.45 : 1.0;
+      this.heat = Math.min(1, this.heat + dt * 0.32 * loadFactor);
+      this.redlineTime += dt;
+    } else if (this.zone === 'amber') {
+      const coolOrWarm = pruneActive ? 0.08 : -0.06;
+      this.heat = Math.max(0, Math.min(1, this.heat + dt * coolOrWarm));
+      this.redlineTime = Math.max(0, this.redlineTime - dt * 0.6);
     } else {
-      this.heat = Math.max(0, this.heat - dt * 0.3);
+      this.heat = Math.max(0, this.heat - dt * 0.28);
+      this.redlineTime = Math.max(0, this.redlineTime - dt * 1.2);
+    }
+
+    if (this.heat >= 1) {
+      this.overheated = true;
+      this.warningLevel = 'redline';
+    } else if (this.zone === 'red' || this.heat >= 0.72) {
+      this.warningLevel = 'redline';
+    } else if (this.zone === 'amber' || this.heat >= 0.42) {
+      this.warningLevel = 'caution';
+    } else {
+      this.warningLevel = 'nominal';
     }
   }
 }
@@ -117,16 +188,27 @@ export class ParticlePool {
 export class MachinerySystem {
   constructor(initialLevel) {
     this.tachometer = new TachometerUnit(initialLevel.tachometer);
+    this.flywheel = new FlywheelUnit({ inertia: 1.55, coupling: 0.9, drag: 0.12 });
+    this.flywheel.reset(initialLevel.tachometer.idleNeedleRatio);
+
     this.particles = new ParticlePool(48);
     this.particles.seed(initialLevel.petals);
 
-    // Reusable mechanical nodes positioned in logical 1280x720 coordinates
+    this.shaftTrim = 1.0; // [0.6 .. 1.35]
+    this.pruneYield = 0;
+    this.pruneActive = false;
+
     this.gears = [
-      new GearNode({ id: 'left-aux', x: 430, y: 468, r: 34, teeth: 8, speed: 0.75 }),
-      new GearNode({ id: 'right-aux', x: 850, y: 468, r: 28, teeth: 7, speed: -0.95 }),
+      new GearNode({ id: 'left-aux', x: 420, y: 472, r: 34, teeth: 8, speed: 0.75 }),
+      new GearNode({ id: 'right-aux', x: 860, y: 472, r: 28, teeth: 7, speed: -0.95 }),
     ];
 
     this.activeGearHits = 0;
+  }
+
+  adjustShaftTrim(delta) {
+    this.shaftTrim = Math.max(0.6, Math.min(1.35, Number((this.shaftTrim + delta).toFixed(2))));
+    return this.shaftTrim;
   }
 
   applyLevel(level) {
@@ -134,14 +216,36 @@ export class MachinerySystem {
     this.tachometer.ratio = level.tachometer.idleNeedleRatio;
     this.tachometer.velocity = 0;
     this.tachometer.heat = 0;
+    this.tachometer.redlineTime = 0;
+    this.tachometer.overheated = false;
+    this.tachometer.warningLevel = 'nominal';
+    this.flywheel.reset(level.tachometer.idleNeedleRatio);
+    this.shaftTrim = 1.0;
+    this.pruneYield = 0;
     this.particles.seed(level.petals);
   }
 
-  update(dt, { throttleActive, time, pointerLogical }) {
-    this.tachometer.update(dt, throttleActive, time);
+  update(dt, { throttleActive, pruneActive, time, pointerLogical }) {
+    this.pruneActive = Boolean(pruneActive);
+    const assist = this.flywheel.getAssistTorque(this.tachometer.ratio);
+
+    this.tachometer.update(dt, {
+      throttleActive,
+      pruneActive: this.pruneActive,
+      shaftTrim: this.shaftTrim,
+      flywheelAssist: assist,
+      time,
+    });
+
+    this.flywheel.update(dt, this.tachometer.ratio, this.tachometer.maxRpm);
     this.particles.update(dt);
 
-    const speedMultiplier = 0.75 + this.tachometer.ratio * 2.1;
+    // Track clean canopy pruning yield when in sweet-spot green zone
+    if (this.pruneActive && this.tachometer.zone === 'green') {
+      this.pruneYield += dt * 12;
+    }
+
+    const speedMultiplier = 0.65 + this.flywheel.ratio * 2.25;
     let hits = 0;
     for (const gear of this.gears) {
       gear.update(dt, speedMultiplier);
@@ -155,8 +259,16 @@ export class MachinerySystem {
   getTelemetry() {
     return {
       rpm: this.tachometer.rpm,
+      flywheelRpm: Math.round(this.flywheel.ratio * this.tachometer.maxRpm),
+      shaftTrimPct: Math.round(this.shaftTrim * 100),
+      flywheelEnergyPct: Math.round(this.flywheel.energy * 100),
+      slipPct: Math.round(this.flywheel.slip * 100),
+      heatPct: Math.round(this.tachometer.heat * 100),
       zone: this.tachometer.zone,
-      heat: this.tachometer.heat,
+      warningLevel: this.tachometer.warningLevel,
+      pruneActive: this.pruneActive,
+      pruneYield: Math.round(this.pruneYield),
+      overheated: this.tachometer.overheated,
       gearHits: this.activeGearHits,
       particleCount: this.particles.activeCount,
     };

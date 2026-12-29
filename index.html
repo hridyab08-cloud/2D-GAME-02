@@ -20,6 +20,10 @@
         <div class="hud-pills">
           <span id="hud-level" class="pill">Level 1 · Morning Mist</span>
           <span id="hud-rpm" class="pill">0 RPM</span>
+          <span id="hud-flywheel" class="pill">FW 0</span>
+          <span id="hud-shaft" class="pill">Shaft 100%</span>
+          <span id="hud-heat" class="pill">Heat 0%</span>
+          <span id="hud-warning" class="pill">NOMINAL</span>
           <span id="hud-fps" class="pill">60 FPS</span>
           <span id="hud-state" class="pill pill-accent">MENU</span>
         </div>
@@ -99,11 +103,14 @@
       <footer id="hud-bottom" class="hud-bottom hidden">
         <div class="controls-legend">
           <span><kbd>Space</kbd> / Click — Throttle</span>
-          <span><kbd>1</kbd>–<kbd>5</kbd> — Preset</span>
-          <span><kbd>F</kbd> — Colliders &amp; Perf</span>
-          <span><kbd>Esc</kbd> — Pause</span>
+          <span><kbd>E</kbd> / <kbd>Shift</kbd> — Prune</span>
+          <span><kbd>A</kbd>/<kbd>D</kbd> — Shaft</span>
+          <span><kbd>F</kbd> — Debug</span>
         </div>
         <div class="footer-actions">
+          <button id="btn-shaft-down" class="btn btn-small btn-ghost" type="button">Shaft −</button>
+          <button id="btn-shaft-up" class="btn btn-small btn-ghost" type="button">Shaft +</button>
+          <button id="btn-prune" class="btn btn-small btn-primary" type="button">Prune</button>
           <button id="btn-debug" class="btn btn-small btn-ghost" type="button">Debug</button>
           <button id="btn-open-levels" class="btn btn-small btn-ghost" type="button">Presets</button>
           <button id="btn-pause" class="btn btn-small btn-secondary" type="button">Pause</button>

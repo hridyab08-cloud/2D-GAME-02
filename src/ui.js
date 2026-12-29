@@ -1,17 +1,22 @@
 /**
  * Lightweight DOM UI controller synchronized with GameState.
- * Supports menu, level_select, playing, paused, won, and lost states.
+ * Displays real-time tachometer, flywheel, shaft-speed, heat, and warning HUD updates.
  */
 
 import { GAME_STATES } from './config.js';
 import { LEVELS } from './levels.js';
 
 export class UIController {
-  constructor(state) {
+  constructor(state, actions = {}) {
     this.state = state;
+    this.actions = actions;
 
     this.hudLevel = document.getElementById('hud-level');
     this.hudRpm = document.getElementById('hud-rpm');
+    this.hudFlywheel = document.getElementById('hud-flywheel');
+    this.hudShaft = document.getElementById('hud-shaft');
+    this.hudHeat = document.getElementById('hud-heat');
+    this.hudWarning = document.getElementById('hud-warning');
     this.hudFps = document.getElementById('hud-fps');
     this.hudState = document.getElementById('hud-state');
     this.hudBottom = document.getElementById('hud-bottom');
@@ -94,14 +99,43 @@ export class UIController {
     document.getElementById('btn-pause')?.addEventListener('click', () => {
       this.state.togglePause();
     });
+
+    // Interactive shaft-speed trim and canopy pruning controls
+    document.getElementById('btn-shaft-down')?.addEventListener('click', () => {
+      this.actions.onShaftAdjust?.(-0.05);
+    });
+    document.getElementById('btn-shaft-up')?.addEventListener('click', () => {
+      this.actions.onShaftAdjust?.(0.05);
+    });
+
+    const pruneBtn = document.getElementById('btn-prune');
+    if (pruneBtn) {
+      const startPrune = () => this.actions.onPruneChange?.(true);
+      const stopPrune = () => this.actions.onPruneChange?.(false);
+      pruneBtn.addEventListener('pointerdown', startPrune);
+      window.addEventListener('pointerup', stopPrune);
+      window.addEventListener('pointercancel', stopPrune);
+    }
   }
 
   updateTelemetry(telemetry) {
-    if (this.hudRpm) {
-      this.hudRpm.textContent = `${telemetry.rpm} RPM`;
-    }
-    if (this.hudFps) {
-      this.hudFps.textContent = `${telemetry.fps} FPS`;
+    if (this.hudRpm) this.hudRpm.textContent = `${telemetry.rpm} RPM`;
+    if (this.hudFlywheel) this.hudFlywheel.textContent = `FW ${telemetry.flywheelRpm}`;
+    if (this.hudShaft) this.hudShaft.textContent = `Shaft ${telemetry.shaftTrimPct}%`;
+    if (this.hudHeat) this.hudHeat.textContent = `Heat ${telemetry.heatPct}%`;
+    if (this.hudFps) this.hudFps.textContent = `${telemetry.fps} FPS`;
+
+    if (this.hudWarning) {
+      const level = telemetry.warningLevel.toUpperCase();
+      this.hudWarning.textContent = telemetry.pruneActive ? `${level} · PRUNING` : level;
+      this.hudWarning.style.background =
+        telemetry.warningLevel === 'redline'
+          ? 'rgba(185, 74, 62, 0.92)'
+          : telemetry.warningLevel === 'caution'
+            ? 'rgba(201, 138, 59, 0.92)'
+            : 'rgba(245, 239, 227, 0.84)';
+      this.hudWarning.style.color =
+        telemetry.warningLevel === 'nominal' ? '#221d18' : '#fff';
     }
   }
 
