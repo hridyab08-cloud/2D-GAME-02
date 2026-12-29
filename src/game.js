@@ -169,7 +169,12 @@ export class BonsaiTachometerApp {
         this.audio.playVictory();
         this.state.setPruneActive(false);
         this.state.setInputActive(false);
-        this.state.setOutcomeReason('Objective complete with flywheel below redline.');
+        const isFinal = !this.state.hasNextLevel();
+        this.state.setOutcomeReason(
+          isFinal
+            ? 'Grand Master of the Bonsai Terrace! All 5 terraces conquered.'
+            : 'Objective complete with flywheel below redline.'
+        );
         this.state.markLevelComplete(this.state.levelIndex);
         this.state.setMode(GAME_STATES.WON);
       } else if (
