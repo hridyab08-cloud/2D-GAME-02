@@ -10,6 +10,7 @@ import { InputController } from './input.js';
 import { BonsaiRenderer } from './renderer.js';
 import { MachinerySystem } from './machinery.js';
 import { UIController } from './ui.js';
+import { AudioSystem } from './audio.js';
 
 export class BonsaiTachometerApp {
   constructor(canvas) {
@@ -17,17 +18,36 @@ export class BonsaiTachometerApp {
     this.state = new GameState();
     this.renderer = new BonsaiRenderer(canvas);
     this.machinery = new MachinerySystem(this.state.currentLevel);
+    this.audio = new AudioSystem();
     this.ui = new UIController(this.state, {
       onShaftAdjust: (delta) => {
         if (this.state.mode !== GAME_STATES.PLAYING) return;
-        this.machinery.adjustShaftTrim(delta);
+        this.audio.unlock();
+        const res = this.machinery.adjustShaftTrim(delta);
+        if (res.allowed) this.audio.playControl();
+        else this.audio.playWarning('redline');
         this._pushTelemetry();
       },
       onPruneChange: (active) => {
         if (this.state.mode !== GAME_STATES.PLAYING) return;
+        this.audio.unlock();
         const allowed = this.machinery.setPruneActive(active);
+        if (active && allowed) this.audio.playPrune();
+        if (active && !allowed) this.audio.playWarning('redline');
         this.state.setPruneActive(allowed ? active : false);
         this._pushTelemetry();
+      },
+      onToggleMute: () => {
+        this.audio.unlock();
+        return this.audio.toggleMute();
+      },
+      onVolumeChange: (val) => {
+        this.audio.unlock();
+        this.audio.setVolume(val);
+      },
+      onButtonClick: () => {
+        this.audio.unlock();
+        this.audio.playButton();
       },
     });
 
@@ -133,18 +153,27 @@ export class BonsaiTachometerApp {
     // Win/Lose condition evaluation during active play
     if (this.state.mode === GAME_STATES.PLAYING) {
       const telemetry = this.machinery.getTelemetry();
+      if (telemetry.warningLevel === 'caution' || telemetry.warningLevel === 'redline') {
+        this.audio.playWarning(telemetry.warningLevel);
+      }
+      if (telemetry.feedbackType === 'success') {
+        this.audio.playExactMatch();
+      }
       if (telemetry.overheated) {
+        this.audio.playFailure();
         this.state.setPruneActive(false);
         this.state.setInputActive(false);
         this.state.setOutcomeReason('Redline exceeded — flywheel overheated.');
         this.state.setMode(GAME_STATES.LOST);
       } else if (telemetry.objectiveComplete && telemetry.flywheelSafe) {
+        this.audio.playVictory();
         this.state.setPruneActive(false);
         this.state.setInputActive(false);
         this.state.setOutcomeReason('Objective complete with flywheel below redline.');
         this.state.markLevelComplete(this.state.levelIndex);
         this.state.setMode(GAME_STATES.WON);
       } else if (telemetry.remainingMoves === 0 && !telemetry.objectiveComplete) {
+        this.audio.playFailure();
         this.state.setPruneActive(false);
         this.state.setInputActive(false);
         this.state.setOutcomeReason('Move budget exhausted before completing objective.');

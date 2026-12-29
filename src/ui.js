@@ -116,6 +116,22 @@ export class UIController {
       this.state.togglePause();
     });
 
+    // Audio mute & volume controls
+    const muteBtn = document.getElementById('btn-mute');
+    if (muteBtn) {
+      muteBtn.style.pointerEvents = 'auto';
+      muteBtn.addEventListener('click', () => {
+        const isMuted = this.actions.onToggleMute?.();
+        muteBtn.textContent = isMuted ? 'Muted' : 'SFX On';
+      });
+    }
+    const volInput = document.getElementById('input-volume');
+    if (volInput) {
+      volInput.addEventListener('input', (e) => {
+        this.actions.onVolumeChange?.(e.target.value);
+      });
+    }
+
     // Interactive shaft-speed trim and canopy pruning controls
     document.getElementById('btn-shaft-down')?.addEventListener('click', () => {
       this.actions.onShaftAdjust?.(-0.05);
