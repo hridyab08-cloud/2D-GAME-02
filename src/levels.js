@@ -135,7 +135,7 @@ export const LEVELS = Object.freeze([
     name: 'Golden Summit',
     difficulty: 'Master',
     description: 'High twilight terrace beneath crisp lantern glow.',
-    objectiveText: 'Reach Goal 70 across 6 twilight branch knots with only 7 moves.',
+    objectiveText: 'Reach Goal 70 across 6 twilight branch knots with 12 moves.',
     instructions: 'Precision green-zone pruning · Keep flywheel below redline · Match 6300 RPM diamond for +1 move.',
     palette: {
       skyTop: '#2e3c4c',
@@ -151,7 +151,7 @@ export const LEVELS = Object.freeze([
     tachometer: {
       maxRpm: 10000,
       targetRpm: 6300,
-      moveBudget: 7,
+      moveBudget: 12,
       greenZone: [0.58, 0.68],
       amberZone: [0.68, 0.78],
       redZone: [0.78, 1.0],
