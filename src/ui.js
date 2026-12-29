@@ -12,6 +12,9 @@ export class UIController {
     this.actions = actions;
 
     this.hudLevel = document.getElementById('hud-level');
+    this.hudMoves = document.getElementById('hud-moves');
+    this.hudTarget = document.getElementById('hud-target');
+    this.hudFeedback = document.getElementById('hud-feedback');
     this.hudRpm = document.getElementById('hud-rpm');
     this.hudFlywheel = document.getElementById('hud-flywheel');
     this.hudShaft = document.getElementById('hud-shaft');
@@ -20,6 +23,10 @@ export class UIController {
     this.hudFps = document.getElementById('hud-fps');
     this.hudState = document.getElementById('hud-state');
     this.hudBottom = document.getElementById('hud-bottom');
+
+    this.btnShaftDown = document.getElementById('btn-shaft-down');
+    this.btnShaftUp = document.getElementById('btn-shaft-up');
+    this.btnPrune = document.getElementById('btn-prune');
 
     this.overlayMenu = document.getElementById('overlay-menu');
     this.overlayLevels = document.getElementById('overlay-levels');
@@ -119,6 +126,29 @@ export class UIController {
   }
 
   updateTelemetry(telemetry) {
+    if (this.hudMoves && telemetry.maxMoves !== undefined) {
+      this.hudMoves.textContent = `Moves ${telemetry.remainingMoves}/${telemetry.maxMoves}`;
+      this.hudMoves.classList.toggle('pill-empty', telemetry.remainingMoves === 0);
+    }
+    if (this.hudTarget && telemetry.targetRpm !== undefined) {
+      this.hudTarget.textContent = `Target ${telemetry.targetRpm} RPM`;
+    }
+
+    const locked = telemetry.remainingMoves === 0;
+    if (this.btnShaftDown) this.btnShaftDown.disabled = locked;
+    if (this.btnShaftUp) this.btnShaftUp.disabled = locked;
+    if (this.btnPrune) this.btnPrune.disabled = locked;
+
+    if (this.hudFeedback) {
+      const hasMsg = Boolean(telemetry.feedbackMessage);
+      this.hudFeedback.classList.toggle('hidden', !hasMsg);
+      if (hasMsg) {
+        this.hudFeedback.textContent = telemetry.feedbackMessage;
+        this.hudFeedback.classList.toggle('is-success', telemetry.feedbackType === 'success');
+        this.hudFeedback.classList.toggle('is-failure', telemetry.feedbackType === 'failure');
+      }
+    }
+
     if (this.hudRpm) this.hudRpm.textContent = `${telemetry.rpm} RPM`;
     if (this.hudFlywheel) this.hudFlywheel.textContent = `FW ${telemetry.flywheelRpm}`;
     if (this.hudShaft) this.hudShaft.textContent = `Shaft ${telemetry.shaftTrimPct}%`;

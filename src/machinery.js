@@ -185,11 +185,94 @@ export class ParticlePool {
   }
 }
 
+export class MoveBudgetSystem {
+  constructor(spec = {}) {
+    this.configure(spec);
+    this.feedback = { type: 'idle', message: '', timer: 0 };
+  }
+
+  configure(spec = {}) {
+    this.maxMoves = spec.moveBudget ?? 10;
+    this.remainingMoves = this.maxMoves;
+    this.targetRpm = spec.targetRpm ?? Math.round((spec.maxRpm ?? 6000) * 0.55);
+    this.movesUsed = 0;
+    this.refunds = 0;
+    this.exactMatchArmed = true;
+    this.feedback = { type: 'idle', message: '', timer: 0 };
+  }
+
+  canAct() {
+    return this.remainingMoves > 0;
+  }
+
+  consume(label = 'Adjustment') {
+    if (!this.canAct()) {
+      this._setFeedback('failure', `No moves left — ${label} blocked`);
+      return false;
+    }
+    this.remainingMoves -= 1;
+    this.movesUsed += 1;
+    this.exactMatchArmed = true;
+    this._setFeedback(
+      this.remainingMoves === 0 ? 'failure' : 'neutral',
+      this.remainingMoves === 0
+        ? `${label}: 0 moves remaining`
+        : `${label}: −1 move (${this.remainingMoves} left)`
+    );
+    return true;
+  }
+
+  checkExactMatch(rpm) {
+    if (rpm === this.targetRpm) {
+      if (this.exactMatchArmed) {
+        this.exactMatchArmed = false;
+        this.refunds += 1;
+        this.remainingMoves = Math.min(this.maxMoves, this.remainingMoves + 1);
+        this._setFeedback('success', `Exact match (${rpm} RPM)! +1 move refunded`);
+        return true;
+      }
+      return false;
+    }
+
+    // Re-arm once needle drifts away from the exact target RPM
+    if (Math.abs(rpm - this.targetRpm) >= 40) {
+      this.exactMatchArmed = true;
+    }
+    return false;
+  }
+
+  tick(dt) {
+    if (this.feedback.timer > 0) {
+      this.feedback.timer = Math.max(0, this.feedback.timer - dt);
+      if (this.feedback.timer === 0) {
+        this.feedback = { type: 'idle', message: '', timer: 0 };
+      }
+    }
+  }
+
+  _setFeedback(type, message) {
+    this.feedback = { type, message, timer: type === 'idle' ? 0 : 2.2 };
+  }
+
+  getSnapshot() {
+    return {
+      remainingMoves: this.remainingMoves,
+      maxMoves: this.maxMoves,
+      movesUsed: this.movesUsed,
+      refunds: this.refunds,
+      targetRpm: this.targetRpm,
+      feedbackType: this.feedback.type,
+      feedbackMessage: this.feedback.message,
+    };
+  }
+}
+
 export class MachinerySystem {
   constructor(initialLevel) {
     this.tachometer = new TachometerUnit(initialLevel.tachometer);
     this.flywheel = new FlywheelUnit({ inertia: 1.55, coupling: 0.9, drag: 0.12 });
     this.flywheel.reset(initialLevel.tachometer.idleNeedleRatio);
+    this.moveBudget = new MoveBudgetSystem(initialLevel.tachometer);
 
     this.particles = new ParticlePool(48);
     this.particles.seed(initialLevel.petals);
@@ -207,8 +290,21 @@ export class MachinerySystem {
   }
 
   adjustShaftTrim(delta) {
+    if (!this.moveBudget.consume('Shaft trim')) {
+      return { allowed: false, shaftTrim: this.shaftTrim };
+    }
     this.shaftTrim = Math.max(0.6, Math.min(1.35, Number((this.shaftTrim + delta).toFixed(2))));
-    return this.shaftTrim;
+    return { allowed: true, shaftTrim: this.shaftTrim };
+  }
+
+  setPruneActive(active) {
+    if (active && !this.pruneActive) {
+      if (!this.moveBudget.consume('Prune')) {
+        return false;
+      }
+    }
+    this.pruneActive = Boolean(active);
+    return true;
   }
 
   applyLevel(level) {
@@ -220,8 +316,10 @@ export class MachinerySystem {
     this.tachometer.overheated = false;
     this.tachometer.warningLevel = 'nominal';
     this.flywheel.reset(level.tachometer.idleNeedleRatio);
+    this.moveBudget.configure(level.tachometer);
     this.shaftTrim = 1.0;
     this.pruneYield = 0;
+    this.pruneActive = false;
     this.particles.seed(level.petals);
   }
 
@@ -238,6 +336,8 @@ export class MachinerySystem {
     });
 
     this.flywheel.update(dt, this.tachometer.ratio, this.tachometer.maxRpm);
+    this.moveBudget.checkExactMatch(this.tachometer.rpm);
+    this.moveBudget.tick(dt);
     this.particles.update(dt);
 
     // Track clean canopy pruning yield when in sweet-spot green zone
@@ -271,6 +371,7 @@ export class MachinerySystem {
       overheated: this.tachometer.overheated,
       gearHits: this.activeGearHits,
       particleCount: this.particles.activeCount,
+      ...this.moveBudget.getSnapshot(),
     };
   }
 }

@@ -24,6 +24,8 @@ export const LEVELS = Object.freeze([
     },
     tachometer: {
       maxRpm: 6000,
+      targetRpm: 3300,
+      moveBudget: 12,
       greenZone: [0.42, 0.68],
       amberZone: [0.68, 0.84],
       redZone: [0.84, 1.0],
@@ -51,6 +53,8 @@ export const LEVELS = Object.freeze([
     },
     tachometer: {
       maxRpm: 7000,
+      targetRpm: 3920,
+      moveBudget: 10,
       greenZone: [0.46, 0.66],
       amberZone: [0.66, 0.82],
       redZone: [0.82, 1.0],
@@ -78,6 +82,8 @@ export const LEVELS = Object.freeze([
     },
     tachometer: {
       maxRpm: 8000,
+      targetRpm: 4640,
+      moveBudget: 9,
       greenZone: [0.5, 0.66],
       amberZone: [0.66, 0.8],
       redZone: [0.8, 1.0],
@@ -105,6 +111,8 @@ export const LEVELS = Object.freeze([
     },
     tachometer: {
       maxRpm: 9000,
+      targetRpm: 5400,
+      moveBudget: 8,
       greenZone: [0.54, 0.67],
       amberZone: [0.67, 0.79],
       redZone: [0.79, 1.0],
@@ -132,6 +140,8 @@ export const LEVELS = Object.freeze([
     },
     tachometer: {
       maxRpm: 10000,
+      targetRpm: 6300,
+      moveBudget: 7,
       greenZone: [0.58, 0.68],
       amberZone: [0.68, 0.78],
       redZone: [0.78, 1.0],

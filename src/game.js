@@ -19,11 +19,14 @@ export class BonsaiTachometerApp {
     this.machinery = new MachinerySystem(this.state.currentLevel);
     this.ui = new UIController(this.state, {
       onShaftAdjust: (delta) => {
+        if (this.state.mode !== GAME_STATES.PLAYING) return;
         this.machinery.adjustShaftTrim(delta);
         this._pushTelemetry();
       },
       onPruneChange: (active) => {
-        this.state.setPruneActive(active);
+        if (this.state.mode !== GAME_STATES.PLAYING) return;
+        const allowed = this.machinery.setPruneActive(active);
+        this.state.setPruneActive(allowed ? active : false);
         this._pushTelemetry();
       },
     });
@@ -33,10 +36,15 @@ export class BonsaiTachometerApp {
         this.state.setInputActive(active);
       },
       onPruneChange: (active) => {
-        this.state.setPruneActive(active);
+        if (this.state.mode !== GAME_STATES.PLAYING) return;
+        const allowed = this.machinery.setPruneActive(active);
+        this.state.setPruneActive(allowed ? active : false);
+        this._pushTelemetry();
       },
       onShaftAdjust: (delta) => {
+        if (this.state.mode !== GAME_STATES.PLAYING) return;
         this.machinery.adjustShaftTrim(delta);
+        this._pushTelemetry();
       },
       onTogglePause: () => {
         this.state.togglePause();

@@ -392,6 +392,41 @@ kbd {
   display: none !important;
 }
 
+.feedback-toast {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: rgba(44, 32, 24, 0.9);
+  color: var(--washi);
+  border: 1px solid rgba(245, 239, 227, 0.25);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  z-index: 15;
+  white-space: nowrap;
+}
+
+.feedback-toast.is-success {
+  background: rgba(77, 107, 74, 0.95);
+  color: #fff;
+}
+
+.feedback-toast.is-failure {
+  background: rgba(185, 74, 62, 0.95);
+  color: #fff;
+}
+
+.pill-empty {
+  background: rgba(185, 74, 62, 0.92);
+  color: #fff;
+  border-color: rgba(185, 74, 62, 0.95);
+}
+
 @media (max-width: 640px) {
   .hud-top {
     padding: 12px;

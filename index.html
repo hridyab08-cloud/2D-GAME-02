@@ -19,6 +19,8 @@
         </div>
         <div class="hud-pills">
           <span id="hud-level" class="pill">Level 1 · Morning Mist</span>
+          <span id="hud-moves" class="pill">Moves 12/12</span>
+          <span id="hud-target" class="pill">Target 3300 RPM</span>
           <span id="hud-rpm" class="pill">0 RPM</span>
           <span id="hud-flywheel" class="pill">FW 0</span>
           <span id="hud-shaft" class="pill">Shaft 100%</span>
@@ -28,6 +30,9 @@
           <span id="hud-state" class="pill pill-accent">MENU</span>
         </div>
       </header>
+
+      <!-- Move Budget Feedback Toast -->
+      <div id="hud-feedback" class="feedback-toast hidden" role="status" aria-live="polite"></div>
 
       <!-- Menu Overlay -->
       <section id="overlay-menu" class="overlay overlay-active" role="dialog" aria-label="Main Menu">
