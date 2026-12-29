@@ -403,6 +403,48 @@ export class BonsaiRenderer {
     drawZone(tacho.amberZone[0], tacho.amberZone[1], 'rgba(201, 138, 59, 0.85)');
     drawZone(tacho.redZone[0], tacho.redZone[1], 'rgba(185, 74, 62, 0.9)');
 
+    // Exact target RPM marker diamond on dial
+    if (tacho.targetRpm) {
+      const targetRatio = Math.max(0, Math.min(1, tacho.targetRpm / tacho.maxRpm));
+      const targetAngle = startAngle + span * targetRatio;
+      const mx = Math.cos(targetAngle) * (radius * 0.78);
+      const my = Math.sin(targetAngle) * (radius * 0.78);
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(targetAngle);
+      ctx.fillStyle = '#fffaf0';
+      ctx.strokeStyle = THEME.ink;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(0, -6);
+      ctx.lineTo(-8, 0);
+      ctx.lineTo(0, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Subtle heat progress arc inside dial
+    if (tachoUnit.heat > 0.01) {
+      ctx.strokeStyle =
+        tachoUnit.heat >= 0.72
+          ? 'rgba(185, 74, 62, 0.85)'
+          : 'rgba(201, 138, 59, 0.75)';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(
+        0,
+        0,
+        radius * 0.61,
+        startAngle,
+        startAngle + span * Math.min(1, tachoUnit.heat)
+      );
+      ctx.stroke();
+    }
+
     const totalMinor = (majorTicks - 1) * minorTicksPerMajor;
     for (let i = 0; i <= totalMinor; i++) {
       const ratio = i / totalMinor;
