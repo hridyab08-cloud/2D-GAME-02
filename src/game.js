@@ -172,7 +172,11 @@ export class BonsaiTachometerApp {
         this.state.setOutcomeReason('Objective complete with flywheel below redline.');
         this.state.markLevelComplete(this.state.levelIndex);
         this.state.setMode(GAME_STATES.WON);
-      } else if (telemetry.remainingMoves === 0 && !telemetry.objectiveComplete) {
+      } else if (
+        telemetry.remainingMoves === 0 &&
+        !this.state.pruneActive &&
+        !telemetry.objectiveComplete
+      ) {
         this.audio.playFailure();
         this.state.setPruneActive(false);
         this.state.setInputActive(false);
