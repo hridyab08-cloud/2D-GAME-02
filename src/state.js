@@ -13,6 +13,8 @@ export class GameState {
     this.elapsedTime = 0;
     this.score = 0;
     this.integrity = 100;
+    this.completedLevels = new Set();
+    this.lastOutcomeReason = '';
     this.needleRatio = getLevelByIndex(0).tachometer.idleNeedleRatio;
     this.inputActive = false;
     this.pruneActive = false;
@@ -78,6 +80,26 @@ export class GameState {
     this.inputActive = false;
     this.needleRatio = this.currentLevel.tachometer.idleNeedleRatio;
     this.emit();
+  }
+
+  markLevelComplete(index = this.levelIndex) {
+    this.completedLevels.add(index);
+    this.emit();
+  }
+
+  hasNextLevel() {
+    return this.levelIndex < LEVELS.length - 1;
+  }
+
+  nextLevel() {
+    if (this.hasNextLevel()) {
+      this.setLevel(this.levelIndex + 1);
+    }
+    this.resetSession();
+  }
+
+  setOutcomeReason(reason) {
+    this.lastOutcomeReason = reason;
   }
 
   togglePause() {

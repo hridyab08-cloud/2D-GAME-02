@@ -13,7 +13,11 @@ export class UIController {
 
     this.hudLevel = document.getElementById('hud-level');
     this.hudMoves = document.getElementById('hud-moves');
+    this.hudGoal = document.getElementById('hud-goal');
     this.hudTarget = document.getElementById('hud-target');
+    this.wonReason = document.getElementById('won-reason');
+    this.lostReason = document.getElementById('lost-reason');
+    this.btnWonNext = document.getElementById('btn-won-next');
     this.hudFeedback = document.getElementById('hud-feedback');
     this.hudRpm = document.getElementById('hud-rpm');
     this.hudFlywheel = document.getElementById('hud-flywheel');
@@ -84,6 +88,10 @@ export class UIController {
     document.getElementById('btn-pause-menu')?.addEventListener('click', () => {
       this.state.setMode(GAME_STATES.MENU);
     });
+    document.getElementById('btn-won-next')?.addEventListener('click', () => {
+      this.state.nextLevel();
+      this.state.setMode(GAME_STATES.PLAYING);
+    });
     document.getElementById('btn-won-replay')?.addEventListener('click', () => {
       this.state.resetSession();
       this.state.setMode(GAME_STATES.PLAYING);
@@ -130,6 +138,9 @@ export class UIController {
     if (this.hudMoves && telemetry.maxMoves !== undefined) {
       this.hudMoves.textContent = `Moves ${telemetry.remainingMoves}/${telemetry.maxMoves}`;
       this.hudMoves.classList.toggle('pill-empty', telemetry.remainingMoves === 0);
+    }
+    if (this.hudGoal && telemetry.targetYield !== undefined) {
+      this.hudGoal.textContent = `Goal ${telemetry.pruneYield}/${telemetry.targetYield}`;
     }
     if (this.hudTarget && telemetry.targetRpm !== undefined) {
       this.hudTarget.textContent = `Target ${telemetry.targetRpm} RPM`;
@@ -193,10 +204,26 @@ export class UIController {
     this.overlayWon?.classList.toggle('overlay-active', state.mode === GAME_STATES.WON);
     this.overlayLost?.classList.toggle('overlay-active', state.mode === GAME_STATES.LOST);
 
+    if (this.wonReason && state.lastOutcomeReason) {
+      this.wonReason.textContent = state.lastOutcomeReason;
+    }
+    if (this.lostReason && state.lastOutcomeReason) {
+      this.lostReason.textContent = state.lastOutcomeReason;
+    }
+    if (this.btnWonNext) {
+      this.btnWonNext.classList.toggle('hidden', !state.hasNextLevel());
+    }
+
     this.hudBottom.classList.toggle('hidden', state.mode !== GAME_STATES.PLAYING);
 
     this.levelButtons.forEach((btn, idx) => {
       btn.classList.toggle('is-active', idx === state.levelIndex);
+      const top = btn.querySelector('.level-top span');
+      if (top) {
+        const lvl = LEVELS[idx];
+        const done = state.completedLevels.has(idx) ? ' ✓' : '';
+        top.textContent = `Level ${lvl.id} · ${lvl.difficulty}${done}`;
+      }
     });
   }
 }

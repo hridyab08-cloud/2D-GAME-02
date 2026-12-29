@@ -389,6 +389,7 @@ export class MachinerySystem {
 
     this.shaftTrim = 1.0; // [0.6 .. 1.35]
     this.pruneYield = 0;
+    this.targetYield = 20 + initialLevel.id * 10; // Progressive objective: 30..70
     this.pruneActive = false;
 
     this.gears = [
@@ -430,6 +431,7 @@ export class MachinerySystem {
     this.branchKnots.configure(level.id);
     this.shaftTrim = 1.0;
     this.pruneYield = 0;
+    this.targetYield = 20 + level.id * 10;
     this.pruneActive = false;
     this.particles.seed(level.petals);
   }
@@ -492,6 +494,9 @@ export class MachinerySystem {
       warningLevel: this.tachometer.warningLevel,
       pruneActive: this.pruneActive,
       pruneYield: Math.round(this.pruneYield),
+      targetYield: this.targetYield,
+      objectiveComplete: this.pruneYield >= this.targetYield,
+      flywheelSafe: this.flywheel.ratio < this.tachometer.spec.redZone[0],
       overheated: this.tachometer.overheated,
       gearHits: this.activeGearHits,
       particleCount: this.particles.activeCount,

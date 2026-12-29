@@ -130,11 +130,26 @@ export class BonsaiTachometerApp {
     });
     this.state.needleRatio = this.machinery.tachometer.ratio;
 
-    // Sustained redline trips safety limit -> lost state
-    if (this.state.mode === GAME_STATES.PLAYING && this.machinery.tachometer.overheated) {
-      this.state.setPruneActive(false);
-      this.state.setInputActive(false);
-      this.state.setMode(GAME_STATES.LOST);
+    // Win/Lose condition evaluation during active play
+    if (this.state.mode === GAME_STATES.PLAYING) {
+      const telemetry = this.machinery.getTelemetry();
+      if (telemetry.overheated) {
+        this.state.setPruneActive(false);
+        this.state.setInputActive(false);
+        this.state.setOutcomeReason('Redline exceeded — flywheel overheated.');
+        this.state.setMode(GAME_STATES.LOST);
+      } else if (telemetry.objectiveComplete && telemetry.flywheelSafe) {
+        this.state.setPruneActive(false);
+        this.state.setInputActive(false);
+        this.state.setOutcomeReason('Objective complete with flywheel below redline.');
+        this.state.markLevelComplete(this.state.levelIndex);
+        this.state.setMode(GAME_STATES.WON);
+      } else if (telemetry.remainingMoves === 0 && !telemetry.objectiveComplete) {
+        this.state.setPruneActive(false);
+        this.state.setInputActive(false);
+        this.state.setOutcomeReason('Move budget exhausted before completing objective.');
+        this.state.setMode(GAME_STATES.LOST);
+      }
     }
   }
 
