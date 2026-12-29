@@ -434,6 +434,7 @@ export class MachinerySystem {
     this.pruneYield = 0;
     this.targetYield = 20 + level.id * 10;
     this.pruneActive = false;
+    this.activeGearHits = 0;
     this.particles.seed(level.petals);
   }
 
