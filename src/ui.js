@@ -145,7 +145,10 @@ export class UIController {
     const pruneBtn = document.getElementById('btn-prune');
     if (pruneBtn) {
       const startPrune = () => this.actions.onPruneChange?.(true);
-      const stopPrune = () => this.actions.onPruneChange?.(false);
+      const stopPrune = () => {
+        if (!this.state.pruneActive) return;
+        this.actions.onPruneChange?.(false);
+      };
       pruneBtn.addEventListener('pointerdown', startPrune);
       window.addEventListener('pointerup', stopPrune);
       window.addEventListener('pointercancel', stopPrune);
