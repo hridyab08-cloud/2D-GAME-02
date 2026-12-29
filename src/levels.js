@@ -11,6 +11,8 @@ export const LEVELS = Object.freeze([
     name: 'Morning Mist',
     difficulty: 'Calm',
     description: 'Soft dawn air over the lower cedar terrace.',
+    objectiveText: 'Reach Goal 30 by pruning in the green zone below redline.',
+    instructions: 'Hold Space/Click to rev · A/D to trim shaft · E/Shift to prune · Hit 3300 RPM for +1 move.',
     palette: {
       skyTop: '#d4e2df',
       skyBottom: '#f2eadc',

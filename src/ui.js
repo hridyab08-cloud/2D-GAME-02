@@ -214,6 +214,13 @@ export class UIController {
     this.hudLevel.textContent = `Level ${level.id} · ${level.name}`;
     this.hudState.textContent = state.mode.toUpperCase();
 
+    const brief = document.getElementById('hud-brief');
+    if (brief) {
+      brief.textContent = level.instructions
+        ? `${level.objectiveText} — ${level.instructions}`
+        : `Reach the green-zone pruning goal below redline. Exact ${level.tachometer.targetRpm} RPM refunds +1 move.`;
+    }
+
     this.overlayMenu?.classList.toggle('overlay-active', state.mode === GAME_STATES.MENU);
     this.overlayLevels?.classList.toggle('overlay-active', state.mode === GAME_STATES.LEVEL_SELECT);
     this.overlayPause?.classList.toggle('overlay-active', state.mode === GAME_STATES.PAUSED);
