@@ -87,7 +87,9 @@ export class BonsaiTachometerApp {
         this.state.toggleDebug();
       },
       onSelectLevel: (index) => {
+        if (!this.state.isLevelUnlocked(index)) return;
         this.state.setLevel(index);
+        this.state.resetSession();
         this.machinery.applyLevel(this.state.currentLevel);
       },
     });
