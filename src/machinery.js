@@ -8,7 +8,7 @@
  *   coupling, redline heat limits, and real-time telemetry
  */
 
-import { classifyNeedleZone, pointInCircle } from './collision.js';
+import { circleIntersects, classifyNeedleZone, pointInCircle } from './collision.js';
 
 export class FlywheelUnit {
   constructor({ inertia = 1.6, coupling = 0.88, drag = 0.14 } = {}) {
@@ -267,12 +267,122 @@ export class MoveBudgetSystem {
   }
 }
 
+export class BranchKnot {
+  constructor({ id, baseX, baseY, orbitR, angle, baseR = 14, maxR = 30, growRate = 0.08, speed = 0.25 }) {
+    this.id = id;
+    this.baseX = baseX;
+    this.baseY = baseY;
+    this.orbitR = orbitR;
+    this.angle = angle;
+    this.baseR = baseR;
+    this.maxR = maxR;
+    this.r = baseR;
+    this.growRate = growRate;
+    this.speed = speed;
+    this.x = baseX;
+    this.y = baseY;
+    this.growth = 0; // [0..1]
+    this.warning = false;
+    this.collidingGear = false;
+    this.hovered = false;
+    this._syncPosition();
+  }
+
+  _syncPosition() {
+    this.x = this.baseX + Math.cos(this.angle) * this.orbitR;
+    this.y = this.baseY + Math.sin(this.angle) * (this.orbitR * 0.58);
+    this.r = this.baseR + (this.maxR - this.baseR) * this.growth;
+  }
+
+  update(dt, pruneActive) {
+    this.angle = (this.angle + this.speed * dt) % (Math.PI * 2);
+    // Prune slowly trims back encroaching knots
+    const rate = pruneActive ? -this.growRate * 2.2 : this.growRate;
+    this.growth = Math.max(0, Math.min(1, this.growth + rate * dt));
+    this._syncPosition();
+    this.warning = this.growth >= 0.6;
+  }
+}
+
+export class BranchKnotSystem {
+  constructor(levelId = 1) {
+    this.knots = [];
+    this.activeCollisions = 0;
+    this.warningCount = 0;
+    this.hoveredCount = 0;
+    this.configure(levelId);
+  }
+
+  configure(levelId = 1) {
+    const count = Math.min(6, 1 + levelId); // Progressive: 2..6 knots
+    const growRate = 0.055 + levelId * 0.022;
+    const speed = 0.14 + levelId * 0.05;
+
+    this.knots = Array.from({ length: count }, (_, i) => {
+      const angle = (Math.PI * 2 * i) / count;
+      return new BranchKnot({
+        id: `knot-${i + 1}`,
+        baseX: 640,
+        baseY: 400,
+        orbitR: i % 2 === 0 ? 225 : 195,
+        angle,
+        baseR: 13,
+        maxR: 28 + Math.min(8, levelId * 1.5),
+        growRate,
+        speed: i % 2 === 0 ? speed : -speed * 0.85,
+      });
+    });
+
+    this.activeCollisions = 0;
+    this.warningCount = 0;
+    this.hoveredCount = 0;
+  }
+
+  update(dt, { gears, pointerLogical, pruneActive }) {
+    let collisions = 0;
+    let warnings = 0;
+    let hovered = 0;
+
+    for (const knot of this.knots) {
+      knot.update(dt, pruneActive);
+      knot.collidingGear = false;
+
+      for (const gear of gears) {
+        if (circleIntersects(knot, gear)) {
+          knot.collidingGear = true;
+          knot.warning = true;
+          collisions += 1;
+          break;
+        }
+      }
+
+      if (pointerLogical && pointInCircle(pointerLogical.x, pointerLogical.y, knot)) {
+        knot.hovered = true;
+        hovered += 1;
+      } else {
+        knot.hovered = false;
+      }
+
+      if (knot.warning) warnings += 1;
+    }
+
+    this.activeCollisions = collisions;
+    this.warningCount = warnings;
+    this.hoveredCount = hovered;
+  }
+
+  getDragFactor() {
+    return this.activeCollisions * 0.08;
+  }
+}
+
 export class MachinerySystem {
   constructor(initialLevel) {
     this.tachometer = new TachometerUnit(initialLevel.tachometer);
     this.flywheel = new FlywheelUnit({ inertia: 1.55, coupling: 0.9, drag: 0.12 });
     this.flywheel.reset(initialLevel.tachometer.idleNeedleRatio);
     this.moveBudget = new MoveBudgetSystem(initialLevel.tachometer);
+    this.branchKnots = new BranchKnotSystem(initialLevel.id);
 
     this.particles = new ParticlePool(48);
     this.particles.seed(initialLevel.petals);
@@ -317,6 +427,7 @@ export class MachinerySystem {
     this.tachometer.warningLevel = 'nominal';
     this.flywheel.reset(level.tachometer.idleNeedleRatio);
     this.moveBudget.configure(level.tachometer);
+    this.branchKnots.configure(level.id);
     this.shaftTrim = 1.0;
     this.pruneYield = 0;
     this.pruneActive = false;
@@ -339,6 +450,19 @@ export class MachinerySystem {
     this.moveBudget.checkExactMatch(this.tachometer.rpm);
     this.moveBudget.tick(dt);
     this.particles.update(dt);
+
+    this.branchKnots.update(dt, {
+      gears: this.gears,
+      pointerLogical,
+      pruneActive: this.pruneActive,
+    });
+
+    // Interference drag when an overgrowing branch knot collides with a gear
+    if (this.branchKnots.activeCollisions > 0) {
+      const drag = this.branchKnots.getDragFactor();
+      this.tachometer.velocity -= drag * dt * 2.2;
+      this.tachometer.heat = Math.min(1, this.tachometer.heat + drag * dt * 0.4);
+    }
 
     // Track clean canopy pruning yield when in sweet-spot green zone
     if (this.pruneActive && this.tachometer.zone === 'green') {
@@ -371,6 +495,9 @@ export class MachinerySystem {
       overheated: this.tachometer.overheated,
       gearHits: this.activeGearHits,
       particleCount: this.particles.activeCount,
+      knotCount: this.branchKnots.knots.length,
+      knotWarnings: this.branchKnots.warningCount,
+      knotCollisions: this.branchKnots.activeCollisions,
       ...this.moveBudget.getSnapshot(),
     };
   }

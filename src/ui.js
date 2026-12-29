@@ -20,6 +20,7 @@ export class UIController {
     this.hudShaft = document.getElementById('hud-shaft');
     this.hudHeat = document.getElementById('hud-heat');
     this.hudWarning = document.getElementById('hud-warning');
+    this.hudKnots = document.getElementById('hud-knots');
     this.hudFps = document.getElementById('hud-fps');
     this.hudState = document.getElementById('hud-state');
     this.hudBottom = document.getElementById('hud-bottom');
@@ -153,6 +154,18 @@ export class UIController {
     if (this.hudFlywheel) this.hudFlywheel.textContent = `FW ${telemetry.flywheelRpm}`;
     if (this.hudShaft) this.hudShaft.textContent = `Shaft ${telemetry.shaftTrimPct}%`;
     if (this.hudHeat) this.hudHeat.textContent = `Heat ${telemetry.heatPct}%`;
+    if (this.hudKnots && telemetry.knotCount !== undefined) {
+      const hits = telemetry.knotCollisions ?? 0;
+      const warns = telemetry.knotWarnings ?? 0;
+      this.hudKnots.textContent = hits > 0 ? `Knot Hit ×${hits}` : warns > 0 ? `Knot Warn ×${warns}` : `Knots ${telemetry.knotCount}`;
+      this.hudKnots.style.background =
+        hits > 0
+          ? 'rgba(185, 74, 62, 0.92)'
+          : warns > 0
+            ? 'rgba(201, 138, 59, 0.92)'
+            : 'rgba(245, 239, 227, 0.84)';
+      this.hudKnots.style.color = hits > 0 || warns > 0 ? '#fff' : '#221d18';
+    }
     if (this.hudFps) this.hudFps.textContent = `${telemetry.fps} FPS`;
 
     if (this.hudWarning) {

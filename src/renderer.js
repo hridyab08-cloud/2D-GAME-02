@@ -64,6 +64,7 @@ export class BonsaiRenderer {
     this._drawLantern(ctx, logicalWidth, logicalHeight, level.palette, t);
     this._drawFlywheel(ctx, logicalWidth * 0.5, logicalHeight * 0.54, machinery.flywheel, machinery.tachometer.warningLevel);
     this._drawGears(ctx, machinery.gears, level.palette);
+    this._drawBranchKnots(ctx, machinery.branchKnots.knots, level.palette, t);
     this._drawTachometer(ctx, logicalWidth, logicalHeight, level, machinery.tachometer, state.inputActive);
     this._drawPetals(ctx, logicalWidth, logicalHeight, level.palette, machinery.particles, t);
 
@@ -315,6 +316,46 @@ export class BonsaiRenderer {
     }
   }
 
+  _drawBranchKnots(ctx, knots, palette, t) {
+    for (const knot of knots) {
+      ctx.save();
+      ctx.translate(knot.x, knot.y);
+
+      // Pulsing hazard warning ring
+      if (knot.warning || knot.collidingGear) {
+        const pulse = 1 + Math.sin(t * 7) * 0.12;
+        ctx.strokeStyle = knot.collidingGear
+          ? 'rgba(185, 74, 62, 0.92)'
+          : 'rgba(201, 138, 59, 0.8)';
+        ctx.lineWidth = knot.collidingGear ? 3.5 : 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, (knot.r + 7) * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Woody knot core
+      ctx.fillStyle = knot.collidingGear ? '#7a2f2a' : '#4a3527';
+      ctx.beginPath();
+      ctx.arc(0, 0, knot.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Growth ring highlight
+      ctx.strokeStyle = knot.hovered ? palette.accent : 'rgba(245, 239, 227, 0.32)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, knot.r * 0.62, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Small moss/bark cap
+      ctx.fillStyle = palette.foliageDark;
+      ctx.beginPath();
+      ctx.ellipse(-knot.r * 0.25, -knot.r * 0.35, knot.r * 0.45, knot.r * 0.26, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   _drawTachometer(ctx, w, h, level, tachoUnit, inputActive) {
     const cx = w * 0.5;
     const cy = h * 0.54;
@@ -439,7 +480,7 @@ export class BonsaiRenderer {
 
   _drawDebugOverlay(ctx, machinery, telemetry) {
     ctx.save();
-    // Draw gear colliders
+    // Draw gear and branch knot colliders
     for (const gear of machinery.gears) {
       ctx.strokeStyle = gear.hovered ? '#2ecc71' : 'rgba(255, 255, 255, 0.7)';
       ctx.lineWidth = 1.5;
@@ -447,16 +488,24 @@ export class BonsaiRenderer {
       ctx.arc(gear.x, gear.y, gear.r, 0, Math.PI * 2);
       ctx.stroke();
     }
+    for (const knot of machinery.branchKnots.knots) {
+      ctx.strokeStyle = knot.collidingGear ? '#ff5e57' : '#f5cd79';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(knot.x, knot.y, knot.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Telemetry box
     ctx.fillStyle = 'rgba(20, 16, 12, 0.78)';
-    ctx.fillRect(16, 78, 224, 92);
+    ctx.fillRect(16, 78, 224, 112);
     ctx.fillStyle = '#f5efe3';
     ctx.font = '600 12px ui-monospace, monospace';
     ctx.fillText(`FPS: ${telemetry.fps} (${telemetry.frameMs.toFixed(1)} ms)`, 28, 100);
     ctx.fillText(`RPM: ${telemetry.rpm} [${telemetry.zone}]`, 28, 120);
     ctx.fillText(`Particles: ${telemetry.particleCount}`, 28, 140);
     ctx.fillText(`Gear Collisions: ${telemetry.gearHits}`, 28, 160);
+    ctx.fillText(`Knots: ${telemetry.knotCollisions ?? 0} hit / ${telemetry.knotWarnings ?? 0} warn`, 28, 180);
     ctx.restore();
   }
 }
